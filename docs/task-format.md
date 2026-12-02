@@ -15,6 +15,7 @@ The reconnect handler fails after idle timeout.
 @priority 1
 @order 2
 @marked
+@color red
 @tags backend,api
 @due 2026-08-21
 ```
@@ -25,6 +26,7 @@ The reconnect handler fails after idle timeout.
 | `@priority` | Priority (non-negative integer) |
 | `@order` | Position within the column |
 | `@marked` | Flag the card |
+| `@color` | Name of a `card_colors` preset colouring the card's ◆ (see [configuration](configuration.md)) |
 | `@tags` | Comma-separated tags |
 
 Any other `@key value` line or bare `@flag` (like `@due` above) is kept as-is when cmdban rewrites the file, so metadata added by hand or by a newer cmdban is never lost. Files are written atomically (temp file, fsync, rename).

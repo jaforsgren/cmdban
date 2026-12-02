@@ -13,6 +13,7 @@ const (
 	metadataKeyOrder    = "order"
 	metadataKeyMarked   = "marked"
 	metadataKeyTags     = "tags"
+	metadataKeyColor    = "color"
 
 	metadataPrefix = "@"
 	tagsSeparator  = ","
@@ -165,6 +166,12 @@ func applySingleValuedEntry(task *Task, entry MetadataEntry) bool {
 		return parseNonNegativeInt(entry.Value, &task.Priority)
 	case metadataKeyOrder:
 		return parseNonNegativeInt(entry.Value, &task.Order)
+	case metadataKeyColor:
+		if entry.Value == "" {
+			return false
+		}
+		task.Color = entry.Value
+		return true
 	}
 	return false
 }
@@ -206,6 +213,10 @@ func formatFooter(task *Task) []string {
 	}
 	if task.Marked {
 		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeyMarked}))
+	}
+	if task.Color != "" {
+		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeyColor, Value: task.Color}))
+		written[metadataKeyColor] = true
 	}
 	if len(task.Tags) > 0 {
 		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeyTags, Value: strings.Join(task.Tags, tagsSeparator)}))

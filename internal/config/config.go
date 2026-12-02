@@ -21,6 +21,16 @@ var DefaultColumns = []string{"today", "tomorrow", "backlog", "done"}
 // aren't tasks themselves, so they're excluded from every board by default.
 var DefaultIgnoreFiles = []string{"CLAUDE.md"}
 
+// DefaultCardColors are muted to sit alongside the ADO type glyphs.
+var DefaultCardColors = []CardColor{
+	{Name: "blue", Color: "#6c9bd2"},
+	{Name: "red", Color: "#c96a6a"},
+	{Name: "yellow", Color: "#c9b46a"},
+	{Name: "green", Color: "#7fb77e"},
+	{Name: "purple", Color: "#a58bd0"},
+	{Name: "orange", Color: "#d09a6a"},
+}
+
 func DefaultConfigPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -53,6 +63,7 @@ func defaultConfig() *Config {
 			},
 		},
 		IgnoreFiles: DefaultIgnoreFiles,
+		CardColors:  DefaultCardColors,
 		configPath:  DefaultConfigPath(),
 	}
 }
@@ -88,6 +99,10 @@ func Load() (*Config, error) {
 
 	if cfg.IgnoreFiles == nil {
 		cfg.IgnoreFiles = DefaultIgnoreFiles
+	}
+
+	if cfg.CardColors == nil {
+		cfg.CardColors = DefaultCardColors
 	}
 
 	return cfg, nil
@@ -150,6 +165,7 @@ func migrateFromLegacy() (*Config, error) {
 			},
 		},
 		IgnoreFiles: DefaultIgnoreFiles,
+		CardColors:  DefaultCardColors,
 		configPath:  DefaultConfigPath(),
 	}
 

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -190,5 +191,29 @@ func TestCopyTaskToDirectoryKeepsExtraMetadata(t *testing.T) {
 	}
 	if !slices.Equal(reparsed.ExtraMetadata, source.ExtraMetadata) {
 		t.Errorf("expected extra metadata %v, got %v", source.ExtraMetadata, reparsed.ExtraMetadata)
+	}
+}
+
+func TestColorRoundTripsThroughFooter(t *testing.T) {
+	parsed := writeAndParse(t, "# Colored\n\n---\n@status today\n@color red\n")
+	if parsed.Color != "red" {
+		t.Fatalf("Color = %q, want red", parsed.Color)
+	}
+
+	rewritten := rewriteAndRead(t, parsed)
+	if !strings.Contains(rewritten, "@color red\n") {
+		t.Errorf("rewritten footer lost the color:\n%s", rewritten)
+	}
+	if len(parsed.ExtraMetadata) != 0 {
+		t.Errorf("expected no extra metadata, got %v", parsed.ExtraMetadata)
+	}
+}
+
+func TestClearedColorIsLeftOutOfFooter(t *testing.T) {
+	parsed := writeAndParse(t, "# Colored\n\n---\n@status today\n@color red\n")
+	parsed.Color = ""
+
+	if rewritten := rewriteAndRead(t, parsed); strings.Contains(rewritten, "@color") {
+		t.Errorf("cleared color still written:\n%s", rewritten)
 	}
 }

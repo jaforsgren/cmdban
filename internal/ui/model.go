@@ -118,6 +118,7 @@ type Model struct {
 	message            string
 	gPressed           bool
 	yPressed           bool
+	cardColorPressed   bool
 	err                error
 	tagAutocomplete    tagAutocomplete
 	searchFilter       string
@@ -462,6 +463,14 @@ func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
+	if m.cardColorPressed {
+		updated, cmd, handled := m.handleCardColorChord(msg.String())
+		if handled {
+			return updated, cmd
+		}
+		m = updated.(Model)
+	}
+
 	if m.handlesCheckboxShortcuts() && key.Matches(msg, m.keys.SaveCheckboxes) {
 		m.gPressed = false
 		return m.saveCheckboxDraft()
@@ -685,6 +694,9 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.toggleMark()
+
+	case key.Matches(msg, m.keys.CardColor):
+		return m.startCardColorChord()
 
 	case key.Matches(msg, m.keys.Settings):
 		m.mode = ModeCommand
@@ -1249,6 +1261,9 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.gPressed = false
 		return m.toggleMark()
+
+	case key.Matches(msg, m.keys.CardColor):
+		return m.startCardColorChord()
 
 	case key.Matches(msg, m.keys.OpenEditor):
 		t := m.selectedTask()
@@ -2614,7 +2629,8 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 	// Reserve the last column for the tag-group bar so all rows in a lane
 	// stay aligned whether or not they carry a bar.
 	contentWidth := width - 1
-	if t.ADOWorkItemType != "" {
+	glyph, hasGlyph := m.cardGlyph(t)
+	if hasGlyph {
 		contentWidth -= typeGlyphCellWidth
 	}
 
@@ -2666,8 +2682,8 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 	}
 
 	box := style.Width(contentWidth).Render(title + adoBadge + tags + checkboxCounter)
-	if t.ADOWorkItemType != "" {
-		box = lipgloss.JoinHorizontal(lipgloss.Top, renderTypeGlyphCell(t.ADOWorkItemType, style.GetBackground(), lipgloss.Height(box)), box)
+	if hasGlyph {
+		box = lipgloss.JoinHorizontal(lipgloss.Top, renderGlyphCell(glyph, style.GetBackground(), lipgloss.Height(box)), box)
 	}
 
 	barChar := " "

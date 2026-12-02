@@ -67,10 +67,11 @@ func helpSections() []helpSection {
 	sections := []helpSection{
 		{"General", generalShortcuts},
 		{"Board", board},
+		{"Markdown boards", markdownBoardShortcuts},
 		{"Azure DevOps boards", slices.Concat(adoCheckboxShortcuts, adoBoardShortcuts)},
 		{helpCommandsTitle, commandHelp},
 	}
-	known := slices.Concat(board, adoCheckboxShortcuts, adoBoardShortcuts)
+	known := slices.Concat(board, markdownBoardShortcuts, adoCheckboxShortcuts, adoBoardShortcuts)
 	for _, view := range []struct {
 		title string
 		mode  Mode

@@ -184,12 +184,22 @@ func (w Wiki) SamePage(other Wiki) bool {
 		w.PageID == other.PageID
 }
 
+// CardColor is a preset that colours a markdown card's ◆ marker. Cards
+// store the name, so changing the colour here recolours every card using it.
+type CardColor struct {
+	Name  string `yaml:"name"`
+	Color string `yaml:"color"`
+}
+
 type Config struct {
 	CurrentBoard string   `yaml:"current_board"`
 	Boards       []Board  `yaml:"boards"`
 	Wikis        []Wiki   `yaml:"wikis,omitempty"`
 	IgnoreFiles  []string `yaml:"ignore_files,omitempty"`
 	RecentBoards []string `yaml:"recent_boards,omitempty"`
+	// CardColors are picked by position with the card colour chord, so only
+	// the first MaxCardColors are reachable.
+	CardColors []CardColor `yaml:"card_colors,omitempty"`
 	// LiveReloadSeconds is how often live reload re-syncs; 0 means the
 	// default.
 	LiveReloadSeconds int  `yaml:"live_reload_seconds,omitempty"`
@@ -207,6 +217,27 @@ func (c *Config) LiveReloadInterval() time.Duration {
 }
 
 const MaxRecentBoards = 4
+
+// MaxCardColors is how many presets the card colour chord's digit keys
+// reach.
+const MaxCardColors = 6
+
+// SelectableCardColors returns the presets the card colour chord can pick,
+// in key order.
+func (c *Config) SelectableCardColors() []CardColor {
+	return c.CardColors[:min(len(c.CardColors), MaxCardColors)]
+}
+
+// CardColorByName finds the preset a card refers to; a card can name one
+// that has since been removed from the config.
+func (c *Config) CardColorByName(name string) (CardColor, bool) {
+	for _, cardColor := range c.CardColors {
+		if cardColor.Name == name {
+			return cardColor, true
+		}
+	}
+	return CardColor{}, false
+}
 
 // TouchRecentBoard moves name to the front of the most-recently-used list.
 func (c *Config) TouchRecentBoard(name string) {

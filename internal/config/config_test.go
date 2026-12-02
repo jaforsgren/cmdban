@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -786,5 +787,43 @@ func TestToggleWikiFavoriteAtRejectsAMissingWiki(t *testing.T) {
 	cfg := &Config{Wikis: []Wiki{testWiki(1)}}
 	if _, err := cfg.ToggleWikiFavoriteAt(3, "/Krav"); !errors.Is(err, ErrWikiNotFound) {
 		t.Fatalf("ToggleWikiFavoriteAt(3) error = %v, want ErrWikiNotFound", err)
+	}
+}
+
+func TestLoadExistingConfigWithoutCardColorsUsesDefaults(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	content := "current_board: myboard\nboards:\n  - name: myboard\n    directory: /my/tasks\n"
+	if err := os.WriteFile(DefaultConfigPath(), []byte(content), 0644); err != nil {
+		t.Fatalf("Failed to create config file: %v", err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+	if len(cfg.CardColors) != len(DefaultCardColors) {
+		t.Errorf("CardColors = %v, want defaults", cfg.CardColors)
+	}
+}
+
+func TestSelectableCardColorsCapsAtMax(t *testing.T) {
+	cfg := &Config{}
+	for i := range MaxCardColors + 2 {
+		cfg.CardColors = append(cfg.CardColors, CardColor{Name: fmt.Sprintf("c%d", i), Color: "#000000"})
+	}
+
+	if got := len(cfg.SelectableCardColors()); got != MaxCardColors {
+		t.Errorf("SelectableCardColors() len = %d, want %d", got, MaxCardColors)
+	}
+}
+
+func TestCardColorByName(t *testing.T) {
+	cfg := &Config{CardColors: DefaultCardColors}
+
+	if got, ok := cfg.CardColorByName("red"); !ok || got.Color != "#c96a6a" {
+		t.Errorf("CardColorByName(red) = %v, %v", got, ok)
+	}
+	if _, ok := cfg.CardColorByName("removed"); ok {
+		t.Error("CardColorByName should not find a name missing from the config")
 	}
 }

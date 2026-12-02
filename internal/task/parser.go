@@ -240,6 +240,7 @@ func CopyTaskToDirectory(t *Task, dir string, status Status, sourceURL string) (
 		Tags:          slices.Clone(t.Tags),
 		Priority:      t.Priority,
 		Marked:        t.Marked,
+		Color:         t.Color,
 		CheckboxDone:  t.CheckboxDone,
 		CheckboxTotal: t.CheckboxTotal,
 		ExtraMetadata: slices.Clone(t.ExtraMetadata),

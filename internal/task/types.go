@@ -17,14 +17,16 @@ const (
 var DefaultLanes = []Status{StatusToday, StatusTomorrow, StatusBacklog, StatusDone}
 
 type Task struct {
-	ID              string
-	Title           string
-	Description     string
-	ReproSteps      string
-	Status          Status
-	Tags            []string
-	Priority        int
-	Marked          bool
+	ID          string
+	Title       string
+	Description string
+	ReproSteps  string
+	Status      Status
+	Tags        []string
+	Priority    int
+	Marked      bool
+	// Color names one of the config's card colour presets; "" is uncoloured.
+	Color           string
 	Order           int
 	CheckboxDone    int
 	CheckboxTotal   int

@@ -27,6 +27,19 @@ live_reload_seconds: 30
 hide_topbar: false
 ignore_files:
   - CLAUDE.md
+card_colors:
+  - name: blue
+    color: "#6c9bd2"
+  - name: red
+    color: "#c96a6a"
+  - name: yellow
+    color: "#c9b46a"
+  - name: green
+    color: "#7fb77e"
+  - name: purple
+    color: "#a58bd0"
+  - name: orange
+    color: "#d09a6a"
 ```
 
 | Option | Description |
@@ -38,6 +51,7 @@ ignore_files:
 | `live_reload_seconds` | Re-sync interval while live reload (`R`) is on |
 | `hide_topbar` | Start with the topbar hidden (`T` toggles it) |
 | `ignore_files` | Markdown files in a board directory that aren't tasks |
+| `card_colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
 
 Default columns: `today`, `tomorrow`, `backlog`, `done`.
 

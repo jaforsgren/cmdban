@@ -29,6 +29,7 @@ type KeyMap struct {
 	Delete          key.Binding
 	ToggleDone      key.Binding
 	Mark            key.Binding
+	CardColor       key.Binding
 	Enter           key.Binding
 	Escape          key.Binding
 	Settings        key.Binding
@@ -137,6 +138,10 @@ var DefaultKeyMap = KeyMap{
 	Mark: key.NewBinding(
 		key.WithKeys("m"),
 		key.WithHelp("m", "mark task"),
+	),
+	CardColor: key.NewBinding(
+		key.WithKeys(cardColorPrefixKey),
+		key.WithHelp(cardColorChord, "color card"),
 	),
 	Enter: key.NewBinding(
 		key.WithKeys("enter"),

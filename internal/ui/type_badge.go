@@ -37,12 +37,12 @@ func renderTypeGlyph(workItemType string) string {
 	return lipgloss.NewStyle().Foreground(glyph.color).Render(glyph.symbol)
 }
 
-// renderTypeGlyphCell renders the card's type marker as its own column, on
-// the card's background so a selected card stays highlighted edge to edge.
-// It's a separate cell because embedding styled text in the title would
-// reset the card's background after the glyph.
-func renderTypeGlyphCell(workItemType string, background lipgloss.TerminalColor, height int) string {
-	glyph := glyphForType(workItemType)
+// renderGlyphCell renders a card's marker (its ADO type or its markdown card
+// colour) as its own column, on the card's background so a selected card
+// stays highlighted edge to edge. It's a separate cell because embedding
+// styled text in the title would reset the card's background after the
+// glyph.
+func renderGlyphCell(glyph typeGlyph, background lipgloss.TerminalColor, height int) string {
 	return lipgloss.NewStyle().
 		Foreground(glyph.color).
 		Background(background).
