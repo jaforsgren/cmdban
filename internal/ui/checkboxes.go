@@ -145,7 +145,7 @@ func (m Model) handleCheckboxesSaved(msg checkboxesSavedMsg) (tea.Model, tea.Cmd
 	m.checkboxDrafts.Remove(msg.org, msg.workItemID, msg.changes)
 	m.saveCheckboxDrafts()
 	m.message = fmt.Sprintf("Saved checkboxes on #%d", msg.workItemID)
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) discardCheckboxDraft() (tea.Model, tea.Cmd) {
@@ -161,7 +161,7 @@ func (m Model) discardCheckboxDraft() (tea.Model, tea.Cmd) {
 	m.checkboxDrafts.Replace(org, t.ADOItemID, nil)
 	m.saveCheckboxDrafts()
 	m.message = fmt.Sprintf("Discarded checkbox changes on #%d", t.ADOItemID)
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 // applyCheckboxDrafts re-applies unsaved toggles to freshly synced tasks.

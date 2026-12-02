@@ -15,7 +15,7 @@ func unreadTestModel(t *testing.T) Model {
 	t.Helper()
 	m := adoTestModel(adoTestConfig())
 	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
-	got, _ := m.Update(tasksLoadedMsg{tasks: allTasks(m)})
+	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, tasks: allTasks(m)})
 	m = got.(Model)
 	m.findTaskByADOItemID(2).ADOCommentCount++
 	return m
@@ -90,7 +90,7 @@ func TestUnreadCommentsInHiddenColumnsAreNotCounted(t *testing.T) {
 	m.width, m.height = testWidth, testHeight
 	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
 	hidden := &task.Task{ID: "2", Title: "Hidden story", Status: "review", ADOWorkItemType: "User Story", ADOItemID: 2}
-	got, _ := m.Update(tasksLoadedMsg{tasks: []*task.Task{hidden}})
+	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, tasks: []*task.Task{hidden}})
 	m = got.(Model)
 	hidden.ADOCommentCount++
 

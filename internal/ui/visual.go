@@ -257,10 +257,10 @@ func (m Model) handleBulkApplied(msg bulkAppliedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		m.message = fmt.Sprintf("Failed to %s: %s", msg.summary, msg.err)
 		m.logs.Error(m.message)
-		return m, m.loadTasks
+		return m, m.loadTasks()
 	}
 	m.message = fmt.Sprintf("Done: %s (%s undoes)", msg.summary, undoKey)
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) bulkConfirmPrompt() string {

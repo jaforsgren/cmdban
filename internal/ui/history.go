@@ -59,7 +59,7 @@ func (m Model) handleHistoryApplied(msg historyAppliedMsg) (tea.Model, tea.Cmd) 
 	default:
 		m.message = fmt.Sprintf("%s: %s", msg.verb, msg.label)
 	}
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) handleEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
@@ -68,5 +68,5 @@ func (m Model) handleEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) 
 			m.logs.Error("Error recording edit for undo: " + err.Error())
 		}
 	}
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }

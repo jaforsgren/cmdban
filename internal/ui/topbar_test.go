@@ -285,6 +285,25 @@ func TestCycleRecentBoardKeepsRecentOrder(t *testing.T) {
 	}
 }
 
+func TestLoadForPreviousBoardIsDroppedAfterSwitching(t *testing.T) {
+	cfg := adoTestConfig()
+	cfg.RecentBoards = []string{"sprint", "local"}
+	m := adoTestModel(savableConfig(t, cfg))
+	sprintTasks := allTasks(m)
+
+	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlN})
+	m = got.(Model)
+	localTask := &task.Task{ID: "local", Title: "Local one", Status: "today"}
+	got, _ = m.Update(tasksLoadedMsg{board: "local", tasks: []*task.Task{localTask}})
+	m = got.(Model)
+	got, _ = m.Update(tasksLoadedMsg{board: "sprint", tasks: sprintTasks})
+	m = got.(Model)
+
+	if tasks := m.board.Tasks["today"]; len(tasks) != 1 || tasks[0] != localTask {
+		t.Fatalf("today lane = %v, want only the local board's task", tasks)
+	}
+}
+
 func TestSwitchBoardMovesBoardToFrontOfRecent(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.RecentBoards = []string{"sprint"}

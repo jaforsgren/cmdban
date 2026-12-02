@@ -169,7 +169,7 @@ func (m Model) toggleUnassigned() (tea.Model, tea.Cmd) {
 	if adoCfg.IncludeUnassigned {
 		m.message = "Showing unassigned cards — syncing..."
 	}
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 // toggleLaneMode switches a board-column ADO board between Kanban column
@@ -192,7 +192,7 @@ func (m Model) toggleLaneMode() (tea.Model, tea.Cmd) {
 	m.activeTask = 0
 	m.minimizedLanes = make(map[task.Status]bool)
 	m.message = "Lanes: " + laneModeLabel(adoCfg.ShowsStateLanes()) + " — syncing..."
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func laneModeLabel(stateLanes bool) string {

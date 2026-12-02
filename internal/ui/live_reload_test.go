@@ -59,12 +59,12 @@ func TestBackgroundSyncKeepsFooterMessage(t *testing.T) {
 	m := adoTestModel(adoTestConfig())
 	m.message = "Linked PR #20"
 
-	got, _ := m.Update(tasksLoadedMsg{background: true})
+	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, background: true})
 	if got.(Model).message != "Linked PR #20" {
 		t.Fatalf("message = %q after background sync, want it kept", got.(Model).message)
 	}
 
-	got, _ = m.Update(tasksLoadedMsg{})
+	got, _ = m.Update(tasksLoadedMsg{board: m.config.CurrentBoard})
 	if got.(Model).message != "" {
 		t.Fatalf("message = %q after a manual sync, want it cleared", got.(Model).message)
 	}

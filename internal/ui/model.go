@@ -166,6 +166,9 @@ type Model struct {
 }
 
 type tasksLoadedMsg struct {
+	// board is the board the tasks were loaded for; a load that finishes
+	// after switching boards would otherwise replace the new board's tasks.
+	board string
 	tasks []*task.Task
 	// background marks a live reload sync, which leaves the footer message
 	// alone.
@@ -260,15 +263,21 @@ func NewModel(cfg *config.Config) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.loadTasks, scheduleStatusClock())
+	return tea.Batch(m.loadTasks(), scheduleStatusClock())
 }
 
-func (m Model) loadTasks() tea.Msg {
-	tasks, err := m.taskService().Load()
-	if err != nil {
-		return errMsg{err}
+// loadTasks fixes the board when the load is dispatched rather than when it
+// runs, so its result can be recognised as stale once the board changes.
+func (m Model) loadTasks() tea.Cmd {
+	board := m.config.CurrentBoard
+	service := m.taskService()
+	return func() tea.Msg {
+		tasks, err := service.Load()
+		if err != nil {
+			return errMsg{err}
+		}
+		return tasksLoadedMsg{board: board, tasks: tasks}
 	}
-	return tasksLoadedMsg{tasks: tasks}
 }
 
 func (m Model) taskService() *app.TaskService {
@@ -294,6 +303,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tasksLoadedMsg:
+		if msg.board != m.config.CurrentBoard {
+			return m, nil
+		}
 		if m.config.IsADOBoard() {
 			m.applyCheckboxDrafts(msg.tasks)
 		}
@@ -318,7 +330,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, scheduleStatusClock()
 
 	case taskSavedMsg:
-		return m, m.loadTasks
+		return m, m.loadTasks()
 
 	case adoStateUpdatedMsg:
 		return m, nil
@@ -326,7 +338,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case adoMoveFailedMsg:
 		m.message = "Move failed: " + msg.err.Error()
 		m.logs.Error(m.message)
-		return m, m.loadTasks
+		return m, m.loadTasks()
 
 	case adoOrgsDiscoveredMsg:
 		return m.handleADOOrgsDiscovered(msg.orgs)
@@ -388,7 +400,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case taskMovedMsg:
 		m.message = msg.message
 		if msg.reload {
-			return m, m.loadTasks
+			return m, m.loadTasks()
 		}
 		return m, nil
 
@@ -722,7 +734,7 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.config.IsADOBoard() {
 			m.message = "Syncing with Azure DevOps..."
 		}
-		return m, m.loadTasks
+		return m, m.loadTasks()
 
 	case key.Matches(msg, m.keys.Boards):
 		m.boardSelectorIndex = m.activeBoardIndex()
@@ -1103,7 +1115,7 @@ func (m Model) handleViewMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.config.IsADOBoard() {
 			m.message = "Syncing with Azure DevOps..."
 		}
-		return m, m.loadTasks
+		return m, m.loadTasks()
 
 	default:
 		m.gPressed = false
@@ -1297,7 +1309,7 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.config.IsADOBoard() {
 			m.message = "Syncing with Azure DevOps..."
 		}
-		return m, m.loadTasks
+		return m, m.loadTasks()
 
 	default:
 		m.gPressed = false
@@ -1542,7 +1554,7 @@ func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 				}
 			}
 			m.mode = ModeNormal
-			return m, m.loadTasks
+			return m, m.loadTasks()
 		}
 		m.message = "Usage: settings dir <path>"
 
@@ -1611,7 +1623,7 @@ func (m Model) handleSettingsCommand(value string) (tea.Model, tea.Cmd) {
 		m.message = "Task directory set to: " + value
 	}
 	m.mode = ModeNormal
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) startNewTaskInput(action, placeholder string) (tea.Model, tea.Cmd) {
@@ -1939,7 +1951,7 @@ func (m Model) reloadConfig() (tea.Model, tea.Cmd) {
 	m.activeLane = 0
 	m.activeTask = 0
 
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) moveTaskLeft() (tea.Model, tea.Cmd) {
@@ -3126,7 +3138,7 @@ func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	if m.config.IsADOBoard() {
 		m.message = "Switched to board: " + name + " — syncing..."
 	}
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
 
 func (m Model) renderMoveBoardSelector() string {

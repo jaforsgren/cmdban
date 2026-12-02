@@ -37,14 +37,17 @@ func (m Model) handleLiveReloadTick(msg liveReloadTickMsg) (tea.Model, tea.Cmd) 
 	if !m.liveReload || msg.generation != m.liveReloadGeneration {
 		return m, nil
 	}
-	return m, tea.Batch(m.loadTasksInBackground, m.scheduleLiveReload())
+	return m, tea.Batch(m.loadTasksInBackground(), m.scheduleLiveReload())
 }
 
-func (m Model) loadTasksInBackground() tea.Msg {
-	msg := m.loadTasks()
-	if loaded, ok := msg.(tasksLoadedMsg); ok {
-		loaded.background = true
-		return loaded
+func (m Model) loadTasksInBackground() tea.Cmd {
+	load := m.loadTasks()
+	return func() tea.Msg {
+		msg := load()
+		if loaded, ok := msg.(tasksLoadedMsg); ok {
+			loaded.background = true
+			return loaded
+		}
+		return msg
 	}
-	return msg
 }

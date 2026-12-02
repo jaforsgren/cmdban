@@ -693,5 +693,5 @@ func (m Model) handleADOBoardLayoutFetched(msg adoBoardLayoutFetchedMsg) (tea.Mo
 		return m, nil
 	}
 	m.message = fmt.Sprintf("Columns synced from ADO board %q", msg.detail.Name)
-	return m, m.loadTasks
+	return m, m.loadTasks()
 }
