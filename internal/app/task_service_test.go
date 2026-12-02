@@ -192,3 +192,30 @@ func TestRemoteDescriptionFailureLeavesTaskUnchanged(t *testing.T) {
 		t.Errorf("task changed after failed update: %+v", source)
 	}
 }
+
+func TestCreateSeparatorPersistsUntitledDivider(t *testing.T) {
+	service := NewTaskService(t.TempDir(), nil, nil, NewHistory())
+
+	created, err := service.CreateSeparator(testLane)
+	if err != nil {
+		t.Fatalf("CreateSeparator: %v", err)
+	}
+	parsed, err := task.ParseMarkdownFile(created.FilePath)
+	if err != nil {
+		t.Fatalf("ParseMarkdownFile: %v", err)
+	}
+	if !parsed.Separator || parsed.Title != "" || parsed.Status != testLane {
+		t.Errorf("parsed = %+v, want an untitled separator in %q", parsed, testLane)
+	}
+	if label, err := service.History().Undo(); err != nil || label != "create separator" {
+		t.Errorf("Undo() = %q, %v; want the separator's creation undone", label, err)
+	}
+}
+
+func TestCreateSeparatorOnRemoteBoardIsRejected(t *testing.T) {
+	service := NewTaskService(t.TempDir(), nil, &fakeRemote{}, NewHistory())
+
+	if _, err := service.CreateSeparator(testLane); !errors.Is(err, ErrSeparatorsUnsupported) {
+		t.Errorf("err = %v, want ErrSeparatorsUnsupported", err)
+	}
+}

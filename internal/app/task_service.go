@@ -1,12 +1,17 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"cmdban/internal/task"
 )
+
+// ErrSeparatorsUnsupported is returned for boards whose tasks live in a
+// remote, which has no place to store a divider card.
+var ErrSeparatorsUnsupported = errors.New("separators are only supported on markdown boards")
 
 // TaskService performs task operations against a board's markdown directory,
 // or against its remote when the board has one, recording them in history.
@@ -39,13 +44,26 @@ func (s *TaskService) Create(title, workItemType string, lane task.Status) (*tas
 	if s.remote != nil {
 		return s.remote.Create(title, workItemType, lane)
 	}
+	return s.createLocal(fmt.Sprintf("create %q", title), title, lane, false)
+}
+
+// CreateSeparator adds an untitled divider card to lane on a local board.
+func (s *TaskService) CreateSeparator(lane task.Status) (*task.Task, error) {
+	if s.remote != nil {
+		return nil, ErrSeparatorsUnsupported
+	}
+	return s.createLocal("create separator", "", lane, true)
+}
+
+func (s *TaskService) createLocal(label, title string, lane task.Status, separator bool) (*task.Task, error) {
 	var created *task.Task
-	err := s.track(fmt.Sprintf("create %q", title), s.scopeFor(), func() error {
+	err := s.track(label, s.scopeFor(), func() error {
 		t, err := task.CreateNewTask(s.directory, title)
 		if err != nil {
 			return err
 		}
 		t.Status = lane
+		t.Separator = separator
 		if err := task.WriteMarkdownFile(t); err != nil {
 			return err
 		}

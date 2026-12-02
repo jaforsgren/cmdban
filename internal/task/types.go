@@ -25,6 +25,9 @@ type Task struct {
 	Tags        []string
 	Priority    int
 	Marked      bool
+	// Separator turns the card into a divider line in its lane; its title,
+	// if any, labels the line.
+	Separator bool
 	// Color names one of the config's card colour presets; "" is uncoloured.
 	Color           string
 	Order           int

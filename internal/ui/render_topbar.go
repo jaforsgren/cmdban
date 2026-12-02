@@ -220,8 +220,8 @@ func describeSync(lastSync time.Time) string {
 func (m Model) taskCountDescription() string {
 	total, shown := 0, 0
 	for _, lane := range m.board.Lanes {
-		total += len(m.board.Tasks[lane])
-		shown += len(m.filterTasks(m.board.Tasks[lane]))
+		total += cardCount(m.board.Tasks[lane])
+		shown += cardCount(m.filterTasks(m.board.Tasks[lane]))
 	}
 	if shown == total {
 		return fmt.Sprintf("%d", total)
@@ -432,7 +432,7 @@ var (
 	// visible on narrow terminals, where later shortcuts are dropped.
 	adoCheckboxShortcuts = []shortcut{{checkboxSaveKey, "save checkboxes"}, {checkboxUndoChord, "discard checkboxes"}}
 	// markdownBoardShortcuts lead on markdown boards, as ADO's do on theirs.
-	markdownBoardShortcuts = []shortcut{{cardColorChord, "color card"}}
+	markdownBoardShortcuts = []shortcut{{cardColorChord, "color card"}, {newSeparatorKey, "new separator"}}
 	adoBoardShortcuts      = []shortcut{
 		{"b", "new bug"}, {filterKeys, "filters (listed in the topbar)"}, {"U", "unassigned"}, {"v", "column/state lanes"}, {"c", "comments"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"O", "open board in browser"}, {"M", "card as markdown"},
 	}
@@ -467,7 +467,7 @@ func shortcutsForMode(mode Mode) []shortcut {
 	case ModeFocus:
 		return []shortcut{
 			{"tab/q", "exit focus"}, {"enter", "open card"}, {taskNavigationKeys, "select"}, {laneNavigationKeys, "lane"}, {"H/L", "move lane"}, {"a", "new"}, {"b", "new bug"}, {"e", "edit"},
-			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {"c", "comments"}, {"M", "card as markdown"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
+			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {newSeparatorKey, "new separator"}, {"c", "comments"}, {"M", "card as markdown"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
 		}
 	case ModeBoardSelector:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "switch"}, {"a", "new local board"}, {"A", "new ADO board"}, {closeKey, "close"}}

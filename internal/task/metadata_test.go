@@ -217,3 +217,30 @@ func TestClearedColorIsLeftOutOfFooter(t *testing.T) {
 		t.Errorf("cleared color still written:\n%s", rewritten)
 	}
 }
+
+func TestSeparatorRoundTripsThroughFooter(t *testing.T) {
+	parsed := writeAndParse(t, "# \n\n---\n@status today\n@separator\n")
+	if !parsed.Separator || parsed.Title != "" {
+		t.Fatalf("parsed = %+v, want an untitled separator", parsed)
+	}
+
+	if rewritten := rewriteAndRead(t, parsed); !strings.Contains(rewritten, "@separator\n") {
+		t.Errorf("rewritten footer lost the separator flag:\n%s", rewritten)
+	}
+}
+
+func TestLegacyFooterReadsSeparatorAsFlagNotTag(t *testing.T) {
+	parsed := writeAndParse(t, "# Later\n\n---\n@status:today @separator\n")
+
+	if !parsed.Separator || slices.Contains(parsed.Tags, "separator") {
+		t.Errorf("Separator = %v, Tags = %v; want the flag set and no tag", parsed.Separator, parsed.Tags)
+	}
+}
+
+func TestTrimmedEmptyHeadingIsAnEmptyTitle(t *testing.T) {
+	parsed := writeAndParse(t, "#\n\n---\n@status today\n@separator\n")
+
+	if parsed.Title != "" || parsed.Description != "" {
+		t.Errorf("Title = %q, Description = %q; want both empty", parsed.Title, parsed.Description)
+	}
+}

@@ -710,6 +710,9 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, m.keys.CardColor):
 		return m.startCardColorChord()
 
+	case key.Matches(msg, m.keys.NewSeparator):
+		return m.createSeparator()
+
 	case key.Matches(msg, m.keys.Settings):
 		m.mode = ModeCommand
 		m.inputAction = ""
@@ -822,6 +825,9 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Enter):
 		value := strings.TrimSpace(m.textInput.Value())
+		if value == "" && m.isEditingSeparator() {
+			return m.editTask(value)
+		}
 		if value == "" {
 			m.mode = m.inputReturnMode()
 			m.textInput.EchoMode = textinput.EchoNormal
@@ -1277,6 +1283,9 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, m.keys.CardColor):
 		return m.startCardColorChord()
 
+	case key.Matches(msg, m.keys.NewSeparator):
+		return m.createSeparator()
+
 	case key.Matches(msg, m.keys.OpenEditor):
 		t := m.selectedTask()
 		if t != nil {
@@ -1672,6 +1681,13 @@ func (m Model) newTaskLane() task.Status {
 		return m.board.AllColumns[0]
 	}
 	return m.board.Lanes[m.activeLane]
+}
+
+// isEditingSeparator reports an edit of a separator, whose title may be
+// cleared to turn it back into a plain rule.
+func (m Model) isEditingSeparator() bool {
+	t := m.selectedTask()
+	return m.inputAction == "edit" && t != nil && t.Separator
 }
 
 func (m Model) editTask(title string) (tea.Model, tea.Cmd) {
@@ -2440,7 +2456,7 @@ func (m Model) renderLane(index int, status task.Status, width int, minimized bo
 	}
 
 	statusName := strings.ToUpper(string(status))
-	count := len(tasks)
+	count := cardCount(tasks)
 
 	availableHeight := max(m.bodyHeight()-laneBorderRows, minBodyHeight)
 
@@ -2621,6 +2637,9 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 	isDone := t.Status == task.StatusDone
 	visuallySelected := m.isVisuallySelected(t)
 	selected = selected || visuallySelected
+	if t.Separator {
+		return renderSeparator(t, selected, width)
+	}
 
 	var style lipgloss.Style
 	switch {

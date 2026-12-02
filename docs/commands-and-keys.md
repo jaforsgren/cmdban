@@ -28,6 +28,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `d` | Toggle done |
 | `t` | Add tag — lists the board's tags matching what you type (all of them before you type); `↑`/`↓` or `ctrl+n`/`ctrl+p` pick, `tab` completes, `enter` adds |
 | `m` | Mark task |
+| `-` | New separator in the lane (markdown boards): a plain divider line that lands at the bottom like a new task; move it with `ctrl+k`/`ctrl+j`. Give it a title with `e` to label the line, or clear the title to make it plain again. Separators aren't counted as tasks |
 | `C` then `1`–`6` / `0` | Colour the card's ◆ with that `card_colors` preset / clear it (markdown boards); the status line lists the presets after `C` |
 | `x` / `ctrl+d` | Delete task (asks `y`/`n`) |
 | `x` then `1`–`9` | Toggle that checkbox on the card; the task view shows each checkbox's number |

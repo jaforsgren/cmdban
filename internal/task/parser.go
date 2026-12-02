@@ -14,8 +14,11 @@ import (
 )
 
 const (
-	titlePrefix  = "# "
-	taskFileMode = 0644
+	titlePrefix = "# "
+	// emptyTitleLine is an empty title heading once an editor has trimmed
+	// its trailing space, as happens to untitled separators.
+	emptyTitleLine = "#"
+	taskFileMode   = 0644
 )
 
 func ParseMarkdownFile(path string) (*Task, error) {
@@ -39,8 +42,11 @@ func ParseMarkdownFile(path string) (*Task, error) {
 	normalized := strings.ReplaceAll(string(data), "\r\n", "\n")
 	lines, footerLines := splitFooter(strings.Split(normalized, "\n"))
 
-	if len(lines) > 0 && strings.HasPrefix(lines[0], titlePrefix) {
+	if len(lines) > 0 && (strings.HasPrefix(lines[0], titlePrefix) || lines[0] == emptyTitleLine) {
 		task.Title = strings.TrimPrefix(lines[0], titlePrefix)
+		if lines[0] == emptyTitleLine {
+			task.Title = ""
+		}
 		lines = lines[1:]
 	}
 
@@ -241,6 +247,7 @@ func CopyTaskToDirectory(t *Task, dir string, status Status, sourceURL string) (
 		Priority:      t.Priority,
 		Marked:        t.Marked,
 		Color:         t.Color,
+		Separator:     t.Separator,
 		CheckboxDone:  t.CheckboxDone,
 		CheckboxTotal: t.CheckboxTotal,
 		ExtraMetadata: slices.Clone(t.ExtraMetadata),

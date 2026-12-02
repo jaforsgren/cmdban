@@ -8,12 +8,13 @@ import (
 )
 
 const (
-	metadataKeyStatus   = "status"
-	metadataKeyPriority = "priority"
-	metadataKeyOrder    = "order"
-	metadataKeyMarked   = "marked"
-	metadataKeyTags     = "tags"
-	metadataKeyColor    = "color"
+	metadataKeyStatus    = "status"
+	metadataKeyPriority  = "priority"
+	metadataKeyOrder     = "order"
+	metadataKeyMarked    = "marked"
+	metadataKeyTags      = "tags"
+	metadataKeyColor     = "color"
+	metadataKeySeparator = "separator"
 
 	metadataPrefix = "@"
 	tagsSeparator  = ","
@@ -33,7 +34,7 @@ var (
 	flagRegex        = regexp.MustCompile(`^@([\w][-\w]*)$`)
 )
 
-var knownFlags = []string{metadataKeyMarked}
+var knownFlags = []string{metadataKeyMarked, metadataKeySeparator}
 
 // splitFooter separates a task file's content lines from its metadata
 // footer: the lines after the last "---" rule, provided every non-blank one
@@ -145,6 +146,9 @@ func applyMetadataEntry(task *Task, entry MetadataEntry, seen map[string]bool) {
 	case metadataKeyMarked:
 		task.Marked = true
 		return
+	case metadataKeySeparator:
+		task.Separator = true
+		return
 	}
 
 	if seen[entry.Key] || !applySingleValuedEntry(task, entry) {
@@ -213,6 +217,9 @@ func formatFooter(task *Task) []string {
 	}
 	if task.Marked {
 		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeyMarked}))
+	}
+	if task.Separator {
+		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeySeparator}))
 	}
 	if task.Color != "" {
 		lines = append(lines, formatMetadataEntry(MetadataEntry{Key: metadataKeyColor, Value: task.Color}))

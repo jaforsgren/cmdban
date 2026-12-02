@@ -30,6 +30,7 @@ type KeyMap struct {
 	ToggleDone      key.Binding
 	Mark            key.Binding
 	CardColor       key.Binding
+	NewSeparator    key.Binding
 	Enter           key.Binding
 	Escape          key.Binding
 	Settings        key.Binding
@@ -142,6 +143,10 @@ var DefaultKeyMap = KeyMap{
 	CardColor: key.NewBinding(
 		key.WithKeys(cardColorPrefixKey),
 		key.WithHelp(cardColorChord, "color card"),
+	),
+	NewSeparator: key.NewBinding(
+		key.WithKeys(newSeparatorKey),
+		key.WithHelp(newSeparatorKey, "new separator"),
 	),
 	Enter: key.NewBinding(
 		key.WithKeys("enter"),
