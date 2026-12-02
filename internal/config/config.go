@@ -21,13 +21,14 @@ var DefaultColumns = []string{"today", "tomorrow", "backlog", "done"}
 // aren't tasks themselves, so they're excluded from every board by default.
 var DefaultIgnoreFiles = []string{"CLAUDE.md"}
 
-// DefaultCardColors are muted to sit alongside the ADO type glyphs.
+// DefaultCardColors are saturated enough to tell apart at a glance in the
+// one-character marker.
 var DefaultCardColors = []CardColor{
 	{Name: "blue", Color: "#6c9bd2"},
 	{Name: "red", Color: "#c96a6a"},
-	{Name: "yellow", Color: "#c9b46a"},
-	{Name: "green", Color: "#7fb77e"},
-	{Name: "purple", Color: "#a58bd0"},
+	{Name: "yellow", Color: "#ecd250"},
+	{Name: "green", Color: "#6fdc6a"},
+	{Name: "purple", Color: "#b98cff"},
 	{Name: "orange", Color: "#d09a6a"},
 }
 

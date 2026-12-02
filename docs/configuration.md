@@ -33,11 +33,11 @@ card_colors:
   - name: red
     color: "#c96a6a"
   - name: yellow
-    color: "#c9b46a"
+    color: "#ecd250"
   - name: green
-    color: "#7fb77e"
+    color: "#6fdc6a"
   - name: purple
-    color: "#a58bd0"
+    color: "#b98cff"
   - name: orange
     color: "#d09a6a"
 ```
