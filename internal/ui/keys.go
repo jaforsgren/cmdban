@@ -11,6 +11,14 @@ const (
 	copyPRLinksChord = yankPrefixKey + yankPRLinksKey
 )
 
+// The open keys mean the same in cmdban, postOffice and LGTMFaster.
+const (
+	keyOpenEditor   = "ctrl+g"
+	keyOpenReadOnly = "o"
+	keyOpenBrowser  = "ctrl+o"
+	keyOpenLocation = "O"
+)
+
 type KeyMap struct {
 	Up              key.Binding
 	Down            key.Binding
@@ -181,24 +189,24 @@ var DefaultKeyMap = KeyMap{
 		key.WithHelp("r", "refresh"),
 	),
 	OpenEditor: key.NewBinding(
-		key.WithKeys("ctrl+g"),
-		key.WithHelp("ctrl+g", "open in editor"),
+		key.WithKeys(keyOpenEditor),
+		key.WithHelp(keyOpenEditor, "open in editor"),
 	),
 	OpenURL: key.NewBinding(
-		key.WithKeys("ctrl+o"),
-		key.WithHelp("ctrl+o", "open url in browser"),
+		key.WithKeys(keyOpenBrowser),
+		key.WithHelp(keyOpenBrowser, "open url in browser"),
 	),
 	Yank: key.NewBinding(
 		key.WithKeys(yankPrefixKey),
 		key.WithHelp(copyURLChord+"/"+copyPRLinksChord, "copy url / linked PRs to clipboard"),
 	),
 	MarkdownView: key.NewBinding(
-		key.WithKeys("M"),
-		key.WithHelp("M", "open work item as markdown"),
+		key.WithKeys(keyOpenReadOnly),
+		key.WithHelp(keyOpenReadOnly, "open work item read-only in editor"),
 	),
 	OpenBoardURL: key.NewBinding(
-		key.WithKeys("O"),
-		key.WithHelp("O", "open board in browser"),
+		key.WithKeys(keyOpenLocation),
+		key.WithHelp(keyOpenLocation, "open board in browser"),
 	),
 	Comments: key.NewBinding(
 		key.WithKeys("c", "ctrl+c"),

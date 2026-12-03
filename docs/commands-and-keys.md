@@ -2,6 +2,17 @@
 
 Press `?` inside cmdban for the same list, grouped by view.
 
+## Opening things
+
+cmdban, postOffice and LGTMFaster use the same keys to open an item outside the TUI:
+
+| Key | Action |
+|---|---|
+| `ctrl+g` | Edit in `$EDITOR`; the change is saved back |
+| `o` | View read-only in `$EDITOR` (markdown, report) |
+| `ctrl+o` | Open in the browser |
+| `O` | Open what the item lives in: the board in the browser, the file in Finder, the repository folder |
+
 ## Status line
 
 The bottom row shows the mode and the board at a glance, followed by the latest message:
@@ -59,7 +70,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `9` | All types |
 | `v` | Toggle lanes between Kanban board columns and work item states |
 | `c` | Comments view; `a` there writes a comment in `$EDITOR` |
-| `M` | Open the work item in `$EDITOR` as read-only markdown, comments included |
+| `o` | Open the work item read-only in `$EDITOR` as markdown, comments included |
 | `ctrl+o` | Open the work item in the browser |
 | `yp` | Copy the work item link to the clipboard |
 | `yr` | Copy the linked PRs to the clipboard: the card title, then one `repository: link` line per PR |
@@ -108,7 +119,7 @@ On Azure DevOps boards, moves and tags ask for `y`/`n` before writing.
 | `enter` | Open card |
 | `tab` / `q` | Exit focus |
 
-Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `M`, `yp`, `yr`, `H` / `L`) work here too.
+Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `yp`, `yr`, `H` / `L`) work here too.
 
 ## Board switcher
 
@@ -134,7 +145,7 @@ Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `M`, `yp`, `yr`, `H` / `L`) work 
 | `enter` | Read the page full screen (`j` / `k` scroll, `q` back) |
 | `tab` | Toggle a preview of the selected page beside the tree (`ctrl+u` / `ctrl+f` scroll it) |
 | `ctrl+g` | Edit the page in `$EDITOR`; on save you're asked before the change is published to Azure DevOps |
-| `M` | Open the page read-only in `$EDITOR` |
+| `o` | Open the page read-only in `$EDITOR` |
 | `ctrl+o` | Open the page in the browser |
 | `space` `space` | Find pages: fuzzy search every page's breadcrumb, like telescope's find files |
 | `f` | Mark or unmark the selected page as a favorite (★ in the tree); saved in the config with its wiki |

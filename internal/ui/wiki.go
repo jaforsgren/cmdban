@@ -688,7 +688,7 @@ func (m Model) handleWikiPagePublished(msg wikiPagePublishedMsg) (tea.Model, tea
 }
 
 // openWikiMarkdown opens the selected page read-only in $EDITOR, the same
-// way M opens a work item.
+// way keyOpenReadOnly opens a work item.
 func (m Model) openWikiMarkdown() (tea.Model, tea.Cmd) {
 	row, ok := m.selectedWikiPage()
 	if !ok {

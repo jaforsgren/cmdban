@@ -27,7 +27,7 @@ func TestShiftOOnADOBoardOpensBoardPage(t *testing.T) {
 	cfg.Boards[1].AzureDevOps.AssignedToMe = true
 	m := adoTestModel(cfg)
 
-	m.Update(keyMsgFor("O"))
+	m.Update(keyMsgFor(keyOpenLocation))
 
 	want := "https://dev.azure.com/org/proj/_boards/board/t/team/Stories?System.AssignedTo=%40me"
 	if len(*opened) != 1 || (*opened)[0] != want {
@@ -51,7 +51,7 @@ func TestShiftOOnLocalBoardShowsMessage(t *testing.T) {
 	opened := stubBrowser(t)
 	m := NewModel(&config.Config{})
 
-	got, _ := m.Update(keyMsgFor("O"))
+	got, _ := m.Update(keyMsgFor(keyOpenLocation))
 
 	if len(*opened) != 0 || got.(Model).message == "" {
 		t.Fatalf("opened %v, message = %q; want nothing opened and an explanation", *opened, got.(Model).message)

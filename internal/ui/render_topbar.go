@@ -434,7 +434,7 @@ var (
 	// markdownBoardShortcuts lead on markdown boards, as ADO's do on theirs.
 	markdownBoardShortcuts = []shortcut{{cardColorChord, "color card"}, {newSeparatorKey, "new separator"}}
 	adoBoardShortcuts      = []shortcut{
-		{"b", "new bug"}, {filterKeys, "filters (listed in the topbar)"}, {"U", "unassigned"}, {"v", "column/state lanes"}, {"c", "comments"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"O", "open board in browser"}, {"M", "card as markdown"},
+		{"b", "new bug"}, {filterKeys, "filters (listed in the topbar)"}, {"U", "unassigned"}, {"v", "column/state lanes"}, {"c", "comments"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {keyOpenLocation, "open board in browser"}, {keyOpenReadOnly, "card as markdown"},
 	}
 )
 
@@ -462,12 +462,12 @@ func shortcutsForMode(mode Mode) []shortcut {
 		return []shortcut{
 			{closeKey, "back"}, {taskNavigationKeys, "scroll"}, {"tab", "PRs & comments pane"}, {"J/K", "scroll comments"}, {"c", "comments view"}, {"l", "link my PR"},
 			{"H/L", "move lane"}, {"e", "edit"}, {"d", "toggle done"}, {"x", "delete"}, {undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"},
-			{"ctrl+g", "editor"}, {"M", "card as markdown"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"ctrl+m", "move board"}, {"r", "refresh"},
+			{keyOpenEditor, "editor"}, {keyOpenReadOnly, "card as markdown"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"ctrl+m", "move board"}, {"r", "refresh"},
 		}
 	case ModeFocus:
 		return []shortcut{
 			{"tab/q", "exit focus"}, {"enter", "open card"}, {taskNavigationKeys, "select"}, {laneNavigationKeys, "lane"}, {"H/L", "move lane"}, {"a", "new"}, {"b", "new bug"}, {"e", "edit"},
-			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {newSeparatorKey, "new separator"}, {"c", "comments"}, {"M", "card as markdown"}, {"ctrl+o", "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
+			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {newSeparatorKey, "new separator"}, {"c", "comments"}, {keyOpenReadOnly, "card as markdown"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
 		}
 	case ModeBoardSelector:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "switch"}, {"a", "new local board"}, {"A", "new ADO board"}, {closeKey, "close"}}
@@ -486,13 +486,13 @@ func shortcutsForMode(mode Mode) []shortcut {
 			{taskNavigationKeys, "select page"}, {"l", "expand / step in"}, {"h", "collapse / step out"},
 			{"z", "expand / fold"}, {"Z", "expand / fold all beneath"}, {"enter", "read page"}, {"tab", "preview"},
 			{"space space", "find pages"}, {"space s g", "grep pages"}, {"f", "toggle favorite page"}, {"F", "favorite pages"},
-			{"ctrl+u/ctrl+f", "scroll preview"}, {"ctrl+g", "edit in nvim"}, {"M", "page as markdown"}, {"ctrl+o", "open page in browser"},
+			{"ctrl+u/ctrl+f", "scroll preview"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"}, {keyOpenBrowser, "open page in browser"},
 			{"r", "refresh"}, {"R", "watch (auto refresh)"}, {"a", "add wiki"}, {"x", "remove wiki"}, {closeKey, "back to board"},
 		}
 	case ModeWikiView:
 		return []shortcut{
-			{closeKey, "back to wikis"}, {taskNavigationKeys, "scroll"}, {topBottomKeys, "top"}, {"ctrl+g", "edit in nvim"}, {"M", "page as markdown"},
-			{"ctrl+o", "open page in browser"}, {"f", "toggle favorite page"}, {"F", "favorite pages"}, {"r", "refresh"}, {"R", "watch (auto refresh)"},
+			{closeKey, "back to wikis"}, {taskNavigationKeys, "scroll"}, {topBottomKeys, "top"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"},
+			{keyOpenBrowser, "open page in browser"}, {"f", "toggle favorite page"}, {"F", "favorite pages"}, {"r", "refresh"}, {"R", "watch (auto refresh)"},
 		}
 	case ModeWikiPicker:
 		return []shortcut{

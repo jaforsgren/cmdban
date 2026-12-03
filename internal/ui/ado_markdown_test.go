@@ -78,7 +78,7 @@ func TestMarkdownKeyStartsPreparingForADOCard(t *testing.T) {
 		m := adoTestModel(adoTestConfig())
 		m.mode = mode
 
-		got, cmd := m.Update(keyMsgFor("M"))
+		got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
 
 		if cmd == nil || !strings.Contains(got.(Model).message, "#1") {
 			t.Fatalf("mode %v: cmd = %v, message = %q; want the markdown being prepared", mode, cmd, got.(Model).message)
@@ -90,7 +90,7 @@ func TestMarkdownKeyOnLocalTaskShowsMessage(t *testing.T) {
 	m := NewModel(&config.Config{})
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: m.board.Lanes[0]})
 
-	got, cmd := m.Update(keyMsgFor("M"))
+	got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
 
 	if cmd != nil || got.(Model).message == "" {
 		t.Fatalf("cmd = %v, message = %q; want nothing started and an explanation", cmd, got.(Model).message)
