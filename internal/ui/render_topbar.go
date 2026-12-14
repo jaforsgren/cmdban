@@ -470,7 +470,7 @@ func shortcutsForMode(mode Mode) []shortcut {
 			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {newSeparatorKey, "new separator"}, {"c", "comments"}, {keyOpenReadOnly, "card as markdown"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
 		}
 	case ModeBoardSelector:
-		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "switch"}, {"a", "new local board"}, {"A", "new ADO board"}, {closeKey, "close"}}
+		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "switch"}, {"space", "enable/disable"}, {"a", "new local board"}, {"A", "new ADO board"}, {closeKey, "close"}}
 	case ModeMoveBoard:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "move"}, {closeKey, "cancel"}}
 	case ModePRPicker:

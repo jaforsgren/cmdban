@@ -51,7 +51,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `r` | Refresh |
 | `R` | Toggle live reload: re-syncs every 30s (`live_reload_seconds`); the topbar's Synced line turns red while on |
 | `T` | Toggle the topbar (remembered as `hide_topbar`) |
-| `ctrl+b` | Board switcher (`a` new local, `A` new ADO, `e` edit selected, `r` rename selected) |
+| `ctrl+b` | Board switcher (`a` new local, `A` new ADO, `e` edit selected, `r` rename selected, `space` enable/disable selected) |
 | `ctrl+n` | Next recent board |
 | `ctrl+m` | Move task to another board |
 | `:` | Command mode |
@@ -127,6 +127,7 @@ Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `yp`, `yr`, `H` / `L`) work 
 |---|---|
 | `j` / `k` | Navigate |
 | `enter` | Switch to board |
+| `space` | Enable / disable board — `[✔]` enabled, `[ ]` disabled. Disabled boards stay in the config but are skipped by `ctrl+n`, can't be moved to with `ctrl+m`, and can't be switched to until re-enabled |
 | `a` | New local board |
 | `A` | New Azure DevOps board (guided setup) |
 | `q` / `esc` | Close |

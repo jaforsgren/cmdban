@@ -129,6 +129,9 @@ type Board struct {
 	Type        BoardType          `yaml:"type,omitempty"`
 	AzureDevOps *AzureDevOpsConfig `yaml:"azuredevops,omitempty"`
 	Columns     []Column           `yaml:"columns"`
+	// Disabled keeps the board in the config but out of ctrl+n cycling, the
+	// move-to-board targets and switching; the board switcher re-enables it.
+	Disabled bool `yaml:"disabled,omitempty"`
 }
 
 // LaneColumns returns the board's lanes. A board-column ADO board toggled to
@@ -250,15 +253,15 @@ func (c *Config) TouchRecentBoard(name string) {
 	c.RecentBoards = recent[:min(len(recent), MaxRecentBoards)]
 }
 
-// RecentBoardNames returns the recently used boards that still exist, most
-// recent first, always including the current board.
+// RecentBoardNames returns the recently used enabled boards that still exist,
+// most recent first, including the current board unless it is disabled.
 func (c *Config) RecentBoardNames() []string {
 	var names []string
-	if current := c.ActiveBoard(); current != nil && !slices.Contains(c.RecentBoards, current.Name) {
+	if current := c.ActiveBoard(); current != nil && !current.Disabled && !slices.Contains(c.RecentBoards, current.Name) {
 		names = append(names, current.Name)
 	}
 	for _, name := range c.RecentBoards {
-		if c.BoardByName(name) != nil {
+		if board := c.BoardByName(name); board != nil && !board.Disabled {
 			names = append(names, name)
 		}
 	}
@@ -266,13 +269,19 @@ func (c *Config) RecentBoardNames() []string {
 }
 
 // NextRecentBoard returns the board after the current one in the recent
-// list, wrapping around, or "" when there is nothing to cycle to.
+// list, wrapping around, or "" when there is nothing to cycle to. From a
+// disabled current board, which the list leaves out, it returns the most
+// recent enabled one.
 func (c *Config) NextRecentBoard() string {
 	names := c.RecentBoardNames()
-	if len(names) < 2 {
+	current := slices.Index(names, c.ActiveBoard().Name)
+	others := len(names)
+	if current >= 0 {
+		others--
+	}
+	if others == 0 {
 		return ""
 	}
-	current := slices.Index(names, c.ActiveBoard().Name)
 	return names[(current+1)%len(names)]
 }
 
@@ -468,6 +477,17 @@ func (c *Config) ReplaceBoardAt(index int, board Board) error {
 		}
 	}
 	return nil
+}
+
+// ToggleBoardDisabledAt disables or re-enables the board at index, reporting
+// whether it is disabled now.
+func (c *Config) ToggleBoardDisabledAt(index int) (bool, error) {
+	if index < 0 || index >= len(c.Boards) {
+		return false, fmt.Errorf("%w: index %d", ErrBoardNotFound, index)
+	}
+	board := &c.Boards[index]
+	board.Disabled = !board.Disabled
+	return board.Disabled, nil
 }
 
 func (c *Config) ConfigPath() string {

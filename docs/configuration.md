@@ -22,6 +22,7 @@ boards:
       - name: blocked
       - name: done
         hidden: true
+    disabled: true   # kept in the config, toggled with space in the board switcher
 
 live_reload_seconds: 30
 hide_topbar: false
@@ -47,6 +48,7 @@ card_colors:
 | `current_board` | Board shown on launch |
 | `boards[].directory` | Where the board's task files live. Use an absolute path: `~` is not expanded, and relative paths resolve from the directory cmdban is started in |
 | `boards[].columns` | Lanes, in order; `hidden: true` keeps a column out of view |
+| `boards[].disabled` | Keeps the board in the config but out of `ctrl+n`, move targets and switching (`space` in the board switcher toggles it) |
 | `boards[].type` / `azuredevops` | Azure DevOps boards — see [Azure DevOps](azure-devops.md) |
 | `live_reload_seconds` | Re-sync interval while live reload (`R`) is on |
 | `hide_topbar` | Start with the topbar hidden (`T` toggles it) |

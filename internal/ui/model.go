@@ -2025,12 +2025,12 @@ func (m Model) applyMove(t *task.Task, lane task.Status, fromMode Mode) (tea.Mod
 	}
 }
 
-// moveBoardTargets returns every configured board except the currently
-// active one, in configured order.
+// moveBoardTargets returns every enabled board except the currently active
+// one, in configured order.
 func (m Model) moveBoardTargets() []config.Board {
 	var targets []config.Board
 	for _, b := range m.config.Boards {
-		if b.Name != m.config.CurrentBoard {
+		if b.Name != m.config.CurrentBoard && !b.Disabled {
 			targets = append(targets, b)
 		}
 	}
@@ -2998,7 +2998,16 @@ func (m Model) handleBoardSelectorMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "enter":
 		if m.boardSelectorIndex < len(boards) {
-			return m.switchBoard(boards[m.boardSelectorIndex].Name)
+			board := boards[m.boardSelectorIndex]
+			if board.Disabled {
+				m.message = fmt.Sprintf("Board %q is disabled — press space to enable it", board.Name)
+				return m, nil
+			}
+			return m.switchBoard(board.Name)
+		}
+	case " ":
+		if m.boardSelectorIndex < len(boards) {
+			return m.toggleBoardDisabled(m.boardSelectorIndex)
 		}
 	case "a":
 		m.mode = ModeInput
@@ -3066,6 +3075,28 @@ func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.message = fmt.Sprintf("Renamed board %q to %q", m.promptedBoard.name, name)
+	return m, nil
+}
+
+// toggleBoardDisabled disables or re-enables the board at index, staying in
+// the board switcher.
+func (m Model) toggleBoardDisabled(index int) (tea.Model, tea.Cmd) {
+	disabled, err := m.config.ToggleBoardDisabledAt(index)
+	if err != nil {
+		m.message = "Error toggling board: " + err.Error()
+		m.logs.Error(m.message)
+		return m, nil
+	}
+	if err := m.config.Save(); err != nil {
+		m.message = "Error saving config: " + err.Error()
+		m.logs.Error(m.message)
+		return m, nil
+	}
+	state := "Enabled"
+	if disabled {
+		state = "Disabled"
+	}
+	m.message = fmt.Sprintf("%s board %q", state, m.config.Boards[index].Name)
 	return m, nil
 }
 
@@ -3206,6 +3237,11 @@ func (m Model) renderMoveBoardSelector() string {
 	return DialogStyle.Width(60).Render(content)
 }
 
+const (
+	boardEnabledCheckbox  = "[✔] "
+	boardDisabledCheckbox = "[ ] "
+)
+
 func (m Model) renderBoardSelector() string {
 	boards := m.config.Boards
 	if len(boards) == 0 {
@@ -3214,7 +3250,7 @@ func (m Model) renderBoardSelector() string {
 
 	var rows []string
 	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render("  Select Board  "))
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  j/k: navigate  enter: select  a: new local  A: new ADO  e: edit  r: rename  esc: cancel"))
+	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  j/k: navigate  enter: select  space: enable/disable  a: new local  A: new ADO  e: edit  r: rename  esc: cancel"))
 	rows = append(rows, "")
 
 	for i, b := range boards {
@@ -3224,9 +3260,16 @@ func (m Model) renderBoardSelector() string {
 			cursor = "▶ "
 		}
 
+		checkbox := lipgloss.NewStyle().Foreground(SuccessColor).Render(boardEnabledCheckbox)
+		if b.Disabled {
+			checkbox = lipgloss.NewStyle().Foreground(SubtleColor).Render(boardDisabledCheckbox)
+		}
+
 		nameStyle := lipgloss.NewStyle()
 		if i == m.boardSelectorIndex {
 			nameStyle = nameStyle.Foreground(lipgloss.Color("#FFFFFF")).Background(ActiveColor).Bold(true)
+		} else if b.Disabled {
+			nameStyle = nameStyle.Foreground(SubtleColor)
 		} else if active {
 			nameStyle = nameStyle.Foreground(HighlightColor).Bold(true)
 		}
@@ -3250,7 +3293,7 @@ func (m Model) renderBoardSelector() string {
 			)
 		}
 
-		row := cursor + nameStyle.Render(b.Name) + adoBadge + activeMark + "\n" + dir
+		row := cursor + checkbox + nameStyle.Render(b.Name) + adoBadge + activeMark + "\n" + dir
 		rows = append(rows, row)
 	}
 

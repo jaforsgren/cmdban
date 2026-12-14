@@ -520,6 +520,74 @@ func TestNextRecentBoardEmptyWithSingleBoard(t *testing.T) {
 	}
 }
 
+func TestRecentBoardNamesSkipsDisabledBoards(t *testing.T) {
+	cfg := &Config{
+		CurrentBoard: "current",
+		RecentBoards: []string{"off", "on"},
+		Boards:       []Board{{Name: "current"}, {Name: "off", Disabled: true}, {Name: "on"}},
+	}
+
+	want := []string{"current", "on"}
+	if got := cfg.RecentBoardNames(); !slices.Equal(got, want) {
+		t.Fatalf("RecentBoardNames() = %v, want %v", got, want)
+	}
+}
+
+func TestNextRecentBoardSkipsDisabledBoards(t *testing.T) {
+	cfg := &Config{
+		CurrentBoard: "a",
+		RecentBoards: []string{"a", "b", "c"},
+		Boards:       []Board{{Name: "a"}, {Name: "b", Disabled: true}, {Name: "c"}},
+	}
+
+	if got := cfg.NextRecentBoard(); got != "c" {
+		t.Fatalf("NextRecentBoard() = %q, want %q", got, "c")
+	}
+}
+
+func TestNextRecentBoardFromDisabledCurrentPicksMostRecentEnabled(t *testing.T) {
+	cfg := &Config{
+		CurrentBoard: "a",
+		RecentBoards: []string{"a", "b"},
+		Boards:       []Board{{Name: "a", Disabled: true}, {Name: "b"}},
+	}
+
+	if got := cfg.NextRecentBoard(); got != "b" {
+		t.Fatalf("NextRecentBoard() = %q, want %q", got, "b")
+	}
+}
+
+func TestNextRecentBoardEmptyWhenOthersDisabled(t *testing.T) {
+	cfg := &Config{
+		CurrentBoard: "a",
+		RecentBoards: []string{"a", "b"},
+		Boards:       []Board{{Name: "a"}, {Name: "b", Disabled: true}},
+	}
+
+	if got := cfg.NextRecentBoard(); got != "" {
+		t.Fatalf("NextRecentBoard() = %q, want empty", got)
+	}
+}
+
+func TestToggleBoardDisabledAtFlipsState(t *testing.T) {
+	cfg := &Config{Boards: []Board{{Name: "a"}}}
+
+	if disabled, err := cfg.ToggleBoardDisabledAt(0); err != nil || !disabled || !cfg.Boards[0].Disabled {
+		t.Fatalf("first toggle = %v, %v; want disabled", disabled, err)
+	}
+	if disabled, err := cfg.ToggleBoardDisabledAt(0); err != nil || disabled || cfg.Boards[0].Disabled {
+		t.Fatalf("second toggle = %v, %v; want enabled", disabled, err)
+	}
+}
+
+func TestToggleBoardDisabledAtRejectsOutOfRangeIndex(t *testing.T) {
+	cfg := &Config{Boards: []Board{{Name: "a"}}}
+
+	if _, err := cfg.ToggleBoardDisabledAt(1); !errors.Is(err, ErrBoardNotFound) {
+		t.Fatalf("ToggleBoardDisabledAt(1) error = %v, want ErrBoardNotFound", err)
+	}
+}
+
 func stateLaneTestBoard() *Board {
 	return &Board{
 		Type: BoardTypeAzureDevOps,
