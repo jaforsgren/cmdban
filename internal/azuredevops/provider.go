@@ -173,6 +173,14 @@ func (p *Provider) FetchOrgUsers() ([]IdentityRef, error) {
 	return FetchOrgUsers(p.config, token)
 }
 
+func (p *Provider) FetchWorkItemPeople(workItemID int) ([]IdentityRef, error) {
+	token, err := p.token()
+	if err != nil {
+		return nil, err
+	}
+	return FetchWorkItemPeople(p.config, token, workItemID)
+}
+
 func (p *Provider) SaveCheckboxChanges(workItemID int, changes []task.CheckboxChange) error {
 	token, err := p.token()
 	if err != nil {

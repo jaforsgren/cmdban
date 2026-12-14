@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"cmdban/internal/applog"
 	"cmdban/internal/azuredevops"
 	"cmdban/internal/mentioncache"
 )
@@ -127,6 +128,23 @@ func TestMentionUsersLoadedCachesUsersAndOpensEditor(t *testing.T) {
 	}
 	if users, ok := got.(Model).mentionUsers.Fresh(org, time.Now()); !ok || !reflect.DeepEqual(users, mentionEditorTestUsers) {
 		t.Errorf("cached users = %v, %v; want the fetched users", users, ok)
+	}
+}
+
+func TestMentionUsersFallbackOpensEditorWithoutCaching(t *testing.T) {
+	m := mentionTestModel(t)
+
+	got, cmd := m.Update(mentionUsersLoadedMsg{workItemID: 1, org: m.adoOrg(), users: mentionEditorTestUsers, orgErr: errBoom})
+
+	if cmd == nil {
+		t.Fatal("Update() returned no command, want the editor")
+	}
+	model := got.(Model)
+	if _, ok := model.mentionUsers.Fresh(m.adoOrg(), time.Now()); ok {
+		t.Error("the work item's people should not be cached as the organization's users")
+	}
+	if !slices.ContainsFunc(model.logs.Entries(), func(entry applog.Entry) bool { return strings.Contains(entry.Message, errBoom.Error()) }) {
+		t.Error("expected the reason for the fallback logged")
 	}
 }
 

@@ -31,6 +31,8 @@ type IdentityRef struct {
 	DisplayName string `json:"displayName"`
 	ID          string `json:"id"`
 	UniqueName  string `json:"uniqueName,omitempty"`
+	// IsContainer marks a group, which can't be mentioned as a person.
+	IsContainer bool `json:"isContainer,omitempty"`
 }
 
 type Profile struct {
@@ -290,6 +292,22 @@ type ProjectListResponse struct {
 type Team struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+type TeamMember struct {
+	Identity IdentityRef `json:"identity"`
+}
+
+type TeamMemberListResponse struct {
+	Value []TeamMember `json:"value"`
+}
+
+type WorkItemUpdate struct {
+	RevisedBy IdentityRef `json:"revisedBy"`
+}
+
+type WorkItemUpdateListResponse struct {
+	Value []WorkItemUpdate `json:"value"`
 }
 
 // GraphUser is the account behind a user entitlement; PrincipalName is the

@@ -434,3 +434,45 @@ func TestFetchOrgUsersFollowsContinuationTokens(t *testing.T) {
 		t.Errorf("requests = %v, want the first page then the continuation", requests)
 	}
 }
+
+func TestFetchWorkItemPeopleCombinesTeamEditorsAndCommenters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/teams/team/members"):
+			fmt.Fprint(w, `{"value":[
+				{"identity":{"id":"group-1","displayName":"[TEAM FOUNDATION]\\Team","uniqueName":"vstfs:///Framework/Team","isContainer":true}},
+				{"identity":{"id":"11111111-aaaa","displayName":"Jane Doe","uniqueName":"jane@contoso.com"}}
+			]}`)
+		case strings.HasSuffix(r.URL.Path, "/workitems/42/updates"):
+			fmt.Fprint(w, `{"value":[
+				{"revisedBy":{"id":"22222222-bbbb","displayName":"John Smith","uniqueName":"john@contoso.com"}},
+				{"revisedBy":{"id":"11111111-aaaa","displayName":"Jane Doe","uniqueName":"jane@contoso.com"}}
+			]}`)
+		case strings.HasSuffix(r.URL.Path, "/workItems/42/comments"):
+			fmt.Fprint(w, `{"comments":[
+				{"text":"hi","createdBy":{"id":"33333333-cccc","displayName":"Ada Lovelace","uniqueName":"ada@contoso.com"}},
+				{"text":"bot","createdBy":{"id":"44444444-dddd","displayName":"Build Service"}}
+			]}`)
+		default:
+			t.Errorf("unexpected request %s", r.URL)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient("org", "proj", "team", "pat")
+	c.host = srv.URL
+	people, err := c.FetchWorkItemPeople(42)
+	if err != nil {
+		t.Fatalf("FetchWorkItemPeople() error = %v", err)
+	}
+
+	want := []IdentityRef{
+		{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"},
+		{ID: "22222222-bbbb", DisplayName: "John Smith", UniqueName: "john@contoso.com"},
+		{ID: "33333333-cccc", DisplayName: "Ada Lovelace", UniqueName: "ada@contoso.com"},
+	}
+	if !reflect.DeepEqual(people, want) {
+		t.Errorf("FetchWorkItemPeople() = %+v, want %+v", people, want)
+	}
+}

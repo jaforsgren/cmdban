@@ -388,6 +388,10 @@ func (c *Client) workItemURL(id int) string {
 	return fmt.Sprintf("%s/_apis/wit/workitems/%d?api-version=%s", c.baseURL(), id, apiVersion)
 }
 
+func (c *Client) workItemUpdatesURL(id int) string {
+	return fmt.Sprintf("%s/_apis/wit/workitems/%d/updates?api-version=%s", c.baseURL(), id, apiVersion)
+}
+
 func (c *Client) UpdateWorkItemPlacement(id int, placement Placement) error {
 	return c.patchJSON(c.workItemURL(id), "application/json-patch+json", placement.patchOperations(), nil)
 }
@@ -498,6 +502,63 @@ func (c *Client) FetchOrgUsers() ([]IdentityRef, error) {
 		}
 		continuationToken = resp.ContinuationToken
 	}
+}
+
+// teamMembersPageSize covers a whole team in one request; the endpoint's
+// default page is 100 members.
+const teamMembersPageSize = 1000
+
+func (c *Client) teamMembersURL() string {
+	return fmt.Sprintf(
+		"%s/%s/_apis/projects/%s/teams/%s/members?$top=%d&api-version=%s",
+		c.host, url.PathEscape(c.org), url.PathEscape(c.project), url.PathEscape(c.team), teamMembersPageSize, apiVersion,
+	)
+}
+
+// FetchWorkItemPeople returns the people a comment can mention when the
+// organization's users can't be listed: the team's direct members (people
+// in its member groups can't be resolved without that listing) and everyone
+// who edited or commented on the work item.
+func (c *Client) FetchWorkItemPeople(workItemID int) ([]IdentityRef, error) {
+	var members TeamMemberListResponse
+	if err := c.get(c.teamMembersURL(), &members); err != nil {
+		return nil, fmt.Errorf("fetching team members: %w", err)
+	}
+	var updates WorkItemUpdateListResponse
+	if err := c.get(c.workItemUpdatesURL(workItemID), &updates); err != nil {
+		return nil, fmt.Errorf("fetching editors: %w", err)
+	}
+	comments, err := c.FetchComments(workItemID)
+	if err != nil {
+		return nil, fmt.Errorf("fetching commenters: %w", err)
+	}
+
+	var people []IdentityRef
+	for _, member := range members.Value {
+		people = append(people, member.Identity)
+	}
+	for _, update := range updates.Value {
+		people = append(people, update.RevisedBy)
+	}
+	for _, comment := range comments {
+		people = append(people, comment.CreatedBy)
+	}
+	return mentionablePeople(people), nil
+}
+
+// mentionablePeople drops groups, identities without an account name and
+// repeats, keeping the first occurrence's order.
+func mentionablePeople(identities []IdentityRef) []IdentityRef {
+	seen := make(map[string]bool, len(identities))
+	var people []IdentityRef
+	for _, identity := range identities {
+		if identity.IsContainer || identity.ID == "" || identity.UniqueName == "" || seen[identity.ID] {
+			continue
+		}
+		seen[identity.ID] = true
+		people = append(people, identity)
+	}
+	return people
 }
 
 // TeamDefaultIterationPath returns the full work item iteration path of the

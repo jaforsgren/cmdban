@@ -31,10 +31,13 @@ const (
 	editorTempFilePerms  = 0600
 )
 
+// mentionUsersLoadedMsg carries the organization's users, or, when orgErr
+// says they couldn't be listed, the people around the work item instead.
 type mentionUsersLoadedMsg struct {
 	workItemID int
 	org        string
 	users      []azuredevops.IdentityRef
+	orgErr     error
 	err        error
 }
 
@@ -58,22 +61,39 @@ func (m Model) loadMentionUsers(workItemID int) (tea.Model, tea.Cmd) {
 	m.message = "Loading people to mention..."
 	provider := m.adoProvider()
 	return m, func() tea.Msg {
-		users, err := provider.FetchOrgUsers()
-		return mentionUsersLoadedMsg{workItemID: workItemID, org: org, users: users, err: err}
+		return fetchMentionUsers(provider, workItemID, org)
 	}
 }
 
-// handleMentionUsersLoaded caches the fetched users and opens the editor; a
-// failed fetch still opens it, just without @mention completion.
+// fetchMentionUsers lists the organization's users, falling back to the
+// team's direct members and the work item's editors and commenters when the
+// PAT can't list them.
+func fetchMentionUsers(provider *azuredevops.Provider, workItemID int, org string) mentionUsersLoadedMsg {
+	msg := mentionUsersLoadedMsg{workItemID: workItemID, org: org}
+	if msg.users, msg.orgErr = provider.FetchOrgUsers(); msg.orgErr == nil {
+		return msg
+	}
+	msg.users, msg.err = provider.FetchWorkItemPeople(workItemID)
+	return msg
+}
+
+// handleMentionUsersLoaded opens the editor with whoever could be fetched,
+// or without @mention completion when nobody could. Only the organization's
+// users are cached: the fallback depends on the work item.
 func (m Model) handleMentionUsersLoaded(msg mentionUsersLoadedMsg) (tea.Model, tea.Cmd) {
 	m.message = ""
+	if msg.orgErr != nil {
+		m.logs.Error("Mentioning only the team and the work item's people: " + msg.orgErr.Error())
+	}
 	if msg.err != nil {
 		m.logs.Error("Mention completion unavailable: " + msg.err.Error())
 		return m.launchCommentEditor(msg.workItemID, nil)
 	}
-	m.mentionUsers.Put(msg.org, msg.users, time.Now())
-	if err := m.mentionUsers.Save(); err != nil {
-		m.logs.Error("Error saving mention users: " + err.Error())
+	if msg.orgErr == nil {
+		m.mentionUsers.Put(msg.org, msg.users, time.Now())
+		if err := m.mentionUsers.Save(); err != nil {
+			m.logs.Error("Error saving mention users: " + err.Error())
+		}
 	}
 	return m.launchCommentEditor(msg.workItemID, msg.users)
 }

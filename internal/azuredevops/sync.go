@@ -442,6 +442,17 @@ func FetchOrgUsers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef,
 	return users, nil
 }
 
+// FetchWorkItemPeople returns the board team's direct members and everyone
+// who edited or commented on the work item.
+func FetchWorkItemPeople(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int) ([]IdentityRef, error) {
+	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
+	people, err := client.FetchWorkItemPeople(workItemID)
+	if err != nil {
+		return nil, fmt.Errorf("fetching people around work item %d: %w", workItemID, err)
+	}
+	return people, nil
+}
+
 func PushStateChange(adoCfg *config.AzureDevOpsConfig, pat string, t *task.Task, newLane task.Status) error {
 	if t.ADOItemID == 0 {
 		return fmt.Errorf("task %q has no ADO item ID", t.ID)
