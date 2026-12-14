@@ -431,14 +431,15 @@ func AddComment(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int, te
 	return nil
 }
 
-// FetchTeamMembers returns the people on the board's team.
-func FetchTeamMembers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef, error) {
+// FetchOrgUsers returns everyone in the board's organization. Listing them
+// needs a PAT with the Member Entitlement Management (Read) scope.
+func FetchOrgUsers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef, error) {
 	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
-	members, err := client.FetchTeamMembers()
+	users, err := client.FetchOrgUsers()
 	if err != nil {
-		return nil, fmt.Errorf("fetching members of team %q: %w", adoCfg.Team, err)
+		return nil, fmt.Errorf("fetching users of organization %q (needs the PAT scope Member Entitlement Management: Read): %w", adoCfg.Org, err)
 	}
-	return members, nil
+	return users, nil
 }
 
 func PushStateChange(adoCfg *config.AzureDevOpsConfig, pat string, t *task.Task, newLane task.Status) error {

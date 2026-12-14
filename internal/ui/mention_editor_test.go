@@ -94,7 +94,7 @@ func mentionTestModel(t *testing.T) Model {
 
 func TestOpenCommentEditorUsesCachedUsersWithoutFetching(t *testing.T) {
 	m := mentionTestModel(t)
-	m.mentionUsers.Put(m.mentionTeamKey(), mentionEditorTestUsers, time.Now())
+	m.mentionUsers.Put(m.adoOrg(), mentionEditorTestUsers, time.Now())
 
 	got, cmd := m.openCommentEditor()
 
@@ -118,14 +118,14 @@ func TestOpenCommentEditorFetchesUncachedUsers(t *testing.T) {
 
 func TestMentionUsersLoadedCachesUsersAndOpensEditor(t *testing.T) {
 	m := mentionTestModel(t)
-	teamKey := m.mentionTeamKey()
+	org := m.adoOrg()
 
-	got, cmd := m.Update(mentionUsersLoadedMsg{workItemID: 1, teamKey: teamKey, users: mentionEditorTestUsers})
+	got, cmd := m.Update(mentionUsersLoadedMsg{workItemID: 1, org: org, users: mentionEditorTestUsers})
 
 	if cmd == nil {
 		t.Fatal("Update() returned no command, want the editor")
 	}
-	if users, ok := got.(Model).mentionUsers.Fresh(teamKey, time.Now()); !ok || !reflect.DeepEqual(users, mentionEditorTestUsers) {
+	if users, ok := got.(Model).mentionUsers.Fresh(org, time.Now()); !ok || !reflect.DeepEqual(users, mentionEditorTestUsers) {
 		t.Errorf("cached users = %v, %v; want the fetched users", users, ok)
 	}
 }
@@ -133,12 +133,12 @@ func TestMentionUsersLoadedCachesUsersAndOpensEditor(t *testing.T) {
 func TestMentionUsersLoadFailureStillOpensEditor(t *testing.T) {
 	m := mentionTestModel(t)
 
-	got, cmd := m.Update(mentionUsersLoadedMsg{workItemID: 1, teamKey: m.mentionTeamKey(), err: errBoom})
+	got, cmd := m.Update(mentionUsersLoadedMsg{workItemID: 1, org: m.adoOrg(), err: errBoom})
 
 	if cmd == nil {
 		t.Fatal("Update() returned no command, want the editor without completion")
 	}
-	if _, ok := got.(Model).mentionUsers.Fresh(m.mentionTeamKey(), time.Now()); ok {
+	if _, ok := got.(Model).mentionUsers.Fresh(m.adoOrg(), time.Now()); ok {
 		t.Error("a failed fetch should not be cached")
 	}
 }
@@ -246,7 +246,7 @@ func waitForListener(t *testing.T, address string) {
 
 func TestLoadedCommentsShowMentionsByName(t *testing.T) {
 	m := mentionTestModel(t)
-	m.mentionUsers.Put(m.mentionTeamKey(), mentionEditorTestUsers[:1], time.Now())
+	m.mentionUsers.Put(m.adoOrg(), mentionEditorTestUsers[:1], time.Now())
 	comments := []azuredevops.Comment{
 		{Text: "hi", CreatedBy: mentionEditorTestUsers[1]},
 		{Text: "@<11111111-aaaa> and @<22222222-bbbb>", CreatedBy: mentionEditorTestUsers[0]},

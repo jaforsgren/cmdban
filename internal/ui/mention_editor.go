@@ -33,7 +33,7 @@ const (
 
 type mentionUsersLoadedMsg struct {
 	workItemID int
-	teamKey    string
+	org        string
 	users      []azuredevops.IdentityRef
 	err        error
 }
@@ -47,28 +47,23 @@ func loadMentionCache() (*mentioncache.Store, error) {
 	return store, nil
 }
 
-func (m Model) mentionTeamKey() string {
-	ado := m.config.ActiveBoard().AzureDevOps
-	return mentioncache.TeamKey(ado.Org, ado.Project, ado.Team)
-}
-
-// loadMentionUsers opens the comment editor straight away when the team's
-// members are cached, and fetches them first otherwise.
+// loadMentionUsers opens the comment editor straight away when the
+// organization's users are cached, and fetches them first otherwise.
 func (m Model) loadMentionUsers(workItemID int) (tea.Model, tea.Cmd) {
-	teamKey := m.mentionTeamKey()
-	if users, ok := m.mentionUsers.Fresh(teamKey, time.Now()); ok {
+	org := m.adoOrg()
+	if users, ok := m.mentionUsers.Fresh(org, time.Now()); ok {
 		return m.launchCommentEditor(workItemID, users)
 	}
 
 	m.message = "Loading people to mention..."
 	provider := m.adoProvider()
 	return m, func() tea.Msg {
-		users, err := provider.FetchTeamMembers()
-		return mentionUsersLoadedMsg{workItemID: workItemID, teamKey: teamKey, users: users, err: err}
+		users, err := provider.FetchOrgUsers()
+		return mentionUsersLoadedMsg{workItemID: workItemID, org: org, users: users, err: err}
 	}
 }
 
-// handleMentionUsersLoaded caches the fetched team and opens the editor; a
+// handleMentionUsersLoaded caches the fetched users and opens the editor; a
 // failed fetch still opens it, just without @mention completion.
 func (m Model) handleMentionUsersLoaded(msg mentionUsersLoadedMsg) (tea.Model, tea.Cmd) {
 	m.message = ""
@@ -76,7 +71,7 @@ func (m Model) handleMentionUsersLoaded(msg mentionUsersLoadedMsg) (tea.Model, t
 		m.logs.Error("Mention completion unavailable: " + msg.err.Error())
 		return m.launchCommentEditor(msg.workItemID, nil)
 	}
-	m.mentionUsers.Put(msg.teamKey, msg.users, time.Now())
+	m.mentionUsers.Put(msg.org, msg.users, time.Now())
 	if err := m.mentionUsers.Save(); err != nil {
 		m.logs.Error("Error saving mention users: " + err.Error())
 	}

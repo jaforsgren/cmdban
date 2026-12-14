@@ -401,28 +401,36 @@ func TestCurrentIterationPathFallsBackToTeamDefaultWhenTeamHasNoSprints(t *testi
 	}
 }
 
-func TestFetchTeamMembersSkipsIdentitiesWithoutAccount(t *testing.T) {
-	var requestPath string
+func TestFetchOrgUsersFollowsContinuationTokens(t *testing.T) {
+	var requests []*url.URL
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestPath = r.URL.Path
-		fmt.Fprint(w, `{"value":[
-			{"identity":{"id":"11111111-aaaa","displayName":"Jane Doe","uniqueName":"jane@contoso.com"}},
-			{"identity":{"id":"33333333-cccc","displayName":"[proj]\\Build Service"}}
-		]}`)
+		requests = append(requests, r.URL)
+		if r.URL.Query().Get("continuationToken") == "" {
+			fmt.Fprint(w, `{"items":[
+				{"id":"11111111-aaaa","user":{"displayName":"Jane Doe","principalName":"jane@contoso.com"}},
+				{"id":"33333333-cccc","user":{"displayName":"No Account"}}
+			],"continuationToken":"page 2"}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[{"id":"22222222-bbbb","user":{"displayName":"John Smith","principalName":"john@contoso.com"}}]}`)
 	}))
 	defer srv.Close()
 
 	c := NewClient("org", "proj", "team", "pat")
-	c.host = srv.URL
-	members, err := c.FetchTeamMembers()
+	c.entitlementsHost = srv.URL
+	users, err := c.FetchOrgUsers()
 	if err != nil {
-		t.Fatalf("FetchTeamMembers() error = %v", err)
+		t.Fatalf("FetchOrgUsers() error = %v", err)
 	}
-	if want := "/org/_apis/projects/proj/teams/team/members"; requestPath != want {
-		t.Errorf("request path = %q, want %q", requestPath, want)
+
+	want := []IdentityRef{
+		{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"},
+		{ID: "22222222-bbbb", DisplayName: "John Smith", UniqueName: "john@contoso.com"},
 	}
-	want := []IdentityRef{{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"}}
-	if !reflect.DeepEqual(members, want) {
-		t.Errorf("FetchTeamMembers() = %+v, want %+v", members, want)
+	if !reflect.DeepEqual(users, want) {
+		t.Errorf("FetchOrgUsers() = %+v, want %+v", users, want)
+	}
+	if len(requests) != 2 || requests[0].Path != "/org/_apis/userentitlements" || requests[1].Query().Get("continuationToken") != "page 2" {
+		t.Errorf("requests = %v, want the first page then the continuation", requests)
 	}
 }

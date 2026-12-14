@@ -24,26 +24,32 @@ const commentsAPIVersion = "7.1-preview.4"
 // natively, so editor input is posted without conversion.
 const commentFormatMarkdown = "markdown"
 
-// defaultHost is the Azure DevOps Services origin every request goes to.
-const defaultHost = "https://dev.azure.com"
+// defaultHost is the Azure DevOps Services origin every request goes to,
+// apart from user entitlements, which live on their own origin.
+const (
+	defaultHost             = "https://dev.azure.com"
+	defaultEntitlementsHost = "https://vsaex.dev.azure.com"
+)
 
 type Client struct {
-	host    string
-	org     string
-	project string
-	team    string
-	pat     string
-	http    *http.Client
+	host             string
+	entitlementsHost string
+	org              string
+	project          string
+	team             string
+	pat              string
+	http             *http.Client
 }
 
 func NewClient(org, project, team, pat string) *Client {
 	return &Client{
-		host:    defaultHost,
-		org:     org,
-		project: project,
-		team:    team,
-		pat:     pat,
-		http:    &http.Client{Timeout: 15 * time.Second},
+		host:             defaultHost,
+		entitlementsHost: defaultEntitlementsHost,
+		org:              org,
+		project:          project,
+		team:             team,
+		pat:              pat,
+		http:             &http.Client{Timeout: 15 * time.Second},
 	}
 }
 
@@ -455,31 +461,43 @@ func (c *Client) AddComment(workItemID int, text string) error {
 	return c.post(c.addCommentURL(workItemID), addCommentRequest{Text: text}, nil)
 }
 
-// teamMembersPageSize covers a whole team in one request; the endpoint's
-// default page is 100 members.
-const teamMembersPageSize = 1000
+// userEntitlementsAPIVersion is the first version of the user entitlements
+// endpoint that pages with a continuation token.
+const userEntitlementsAPIVersion = "7.1"
 
-func (c *Client) teamMembersURL() string {
-	return fmt.Sprintf(
-		"%s/%s/_apis/projects/%s/teams/%s/members?$top=%d&api-version=%s",
-		c.host, url.PathEscape(c.org), url.PathEscape(c.project), url.PathEscape(c.team), teamMembersPageSize, apiVersion,
-	)
+func (c *Client) userEntitlementsURL(continuationToken string) string {
+	entitlementsURL := fmt.Sprintf("%s/%s/_apis/userentitlements?api-version=%s", c.entitlementsHost, url.PathEscape(c.org), userEntitlementsAPIVersion)
+	if continuationToken != "" {
+		entitlementsURL += "&continuationToken=" + url.QueryEscape(continuationToken)
+	}
+	return entitlementsURL
 }
 
-// FetchTeamMembers returns the identities of the board's team, the people a
-// comment can mention.
-func (c *Client) FetchTeamMembers() ([]IdentityRef, error) {
-	var resp TeamMemberListResponse
-	if err := c.get(c.teamMembersURL(), &resp); err != nil {
-		return nil, err
-	}
-	members := make([]IdentityRef, 0, len(resp.Value))
-	for _, member := range resp.Value {
-		if member.Identity.ID != "" && member.Identity.UniqueName != "" {
-			members = append(members, member.Identity)
+// FetchOrgUsers returns everyone with access to the organization, the people
+// a comment can mention. Team members can't serve here: a team's members
+// are often groups, which that endpoint doesn't expand into people.
+func (c *Client) FetchOrgUsers() ([]IdentityRef, error) {
+	var users []IdentityRef
+	continuationToken := ""
+	for {
+		var resp UserEntitlementListResponse
+		if err := c.get(c.userEntitlementsURL(continuationToken), &resp); err != nil {
+			return nil, err
 		}
+		for _, entitlement := range resp.Items {
+			if entitlement.ID != "" && entitlement.User.PrincipalName != "" {
+				users = append(users, IdentityRef{
+					ID:          entitlement.ID,
+					DisplayName: entitlement.User.DisplayName,
+					UniqueName:  entitlement.User.PrincipalName,
+				})
+			}
+		}
+		if resp.ContinuationToken == "" {
+			return users, nil
+		}
+		continuationToken = resp.ContinuationToken
 	}
-	return members, nil
 }
 
 // TeamDefaultIterationPath returns the full work item iteration path of the

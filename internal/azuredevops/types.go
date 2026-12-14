@@ -292,12 +292,23 @@ type Team struct {
 	Name string `json:"name"`
 }
 
-type TeamMember struct {
-	Identity IdentityRef `json:"identity"`
+// GraphUser is the account behind a user entitlement; PrincipalName is the
+// account name work item fields call uniqueName.
+type GraphUser struct {
+	DisplayName   string `json:"displayName"`
+	PrincipalName string `json:"principalName"`
 }
 
-type TeamMemberListResponse struct {
-	Value []TeamMember `json:"value"`
+// UserEntitlement is one user with access to the organization; its ID is the
+// user's identity id.
+type UserEntitlement struct {
+	ID   string    `json:"id"`
+	User GraphUser `json:"user"`
+}
+
+type UserEntitlementListResponse struct {
+	Items             []UserEntitlement `json:"items"`
+	ContinuationToken string            `json:"continuationToken"`
 }
 
 type TeamListResponse struct {

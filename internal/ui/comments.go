@@ -106,9 +106,9 @@ func (m Model) handleCommentsLoaded(msg commentsLoadedMsg) (tea.Model, tea.Cmd) 
 }
 
 // withDisplayedMentions names mentioned people instead of showing their ids,
-// knowing the team and everyone who commented.
+// knowing the organization's users and everyone who commented.
 func (m Model) withDisplayedMentions(comments []azuredevops.Comment) []azuredevops.Comment {
-	known := slices.Clone(m.mentionUsers.Users(m.mentionTeamKey()))
+	known := slices.Clone(m.mentionUsers.Users(m.adoOrg()))
 	for _, c := range comments {
 		known = append(known, c.CreatedBy)
 	}
