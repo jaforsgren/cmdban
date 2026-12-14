@@ -30,6 +30,7 @@ type WorkItemLinkRelation struct {
 type IdentityRef struct {
 	DisplayName string `json:"displayName"`
 	ID          string `json:"id"`
+	UniqueName  string `json:"uniqueName,omitempty"`
 }
 
 type Profile struct {
@@ -289,6 +290,14 @@ type ProjectListResponse struct {
 type Team struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+type TeamMember struct {
+	Identity IdentityRef `json:"identity"`
+}
+
+type TeamMemberListResponse struct {
+	Value []TeamMember `json:"value"`
 }
 
 type TeamListResponse struct {

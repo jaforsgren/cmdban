@@ -2,6 +2,7 @@ package azuredevops
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -397,5 +398,31 @@ func TestCurrentIterationPathFallsBackToTeamDefaultWhenTeamHasNoSprints(t *testi
 	}
 	if got != `proj\Continuous` {
 		t.Fatalf("CurrentIterationPath() = %q, want the team default iteration", got)
+	}
+}
+
+func TestFetchTeamMembersSkipsIdentitiesWithoutAccount(t *testing.T) {
+	var requestPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestPath = r.URL.Path
+		fmt.Fprint(w, `{"value":[
+			{"identity":{"id":"11111111-aaaa","displayName":"Jane Doe","uniqueName":"jane@contoso.com"}},
+			{"identity":{"id":"33333333-cccc","displayName":"[proj]\\Build Service"}}
+		]}`)
+	}))
+	defer srv.Close()
+
+	c := NewClient("org", "proj", "team", "pat")
+	c.host = srv.URL
+	members, err := c.FetchTeamMembers()
+	if err != nil {
+		t.Fatalf("FetchTeamMembers() error = %v", err)
+	}
+	if want := "/org/_apis/projects/proj/teams/team/members"; requestPath != want {
+		t.Errorf("request path = %q, want %q", requestPath, want)
+	}
+	want := []IdentityRef{{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"}}
+	if !reflect.DeepEqual(members, want) {
+		t.Errorf("FetchTeamMembers() = %+v, want %+v", members, want)
 	}
 }

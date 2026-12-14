@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"cmdban/internal/azuredevops"
 	"cmdban/internal/task"
 )
 
@@ -95,12 +97,25 @@ func (m Model) handleCommentsLoaded(msg commentsLoadedMsg) (tea.Model, tea.Cmd) 
 		return m, nil
 	}
 	m.commentsLoading = false
-	m.comments = msg.comments
+	m.comments = m.withDisplayedMentions(msg.comments)
 	if t := m.findTaskByADOItemID(msg.workItemID); t != nil {
 		t.ADOCommentCount = len(msg.comments)
 	}
 	m.markCommentsRead(msg.workItemID, len(msg.comments))
 	return m, nil
+}
+
+// withDisplayedMentions names mentioned people instead of showing their ids,
+// knowing the team and everyone who commented.
+func (m Model) withDisplayedMentions(comments []azuredevops.Comment) []azuredevops.Comment {
+	known := slices.Clone(m.mentionUsers.Users(m.mentionTeamKey()))
+	for _, c := range comments {
+		known = append(known, c.CreatedBy)
+	}
+	for i := range comments {
+		comments[i].Text = azuredevops.DisplayMentions(comments[i].Text, known)
+	}
+	return comments
 }
 
 func (m Model) handleCommentsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -123,41 +138,54 @@ func (m Model) handleCommentsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 type commentEditorFinishedMsg struct {
-	tempPath   string
-	workItemID int
-	execErr    error
+	tempDir      string
+	commentPath  string
+	workItemID   int
+	mentionUsers []azuredevops.IdentityRef
+	execErr      error
 }
 
 type commentAddedMsg struct {
 	workItemID int
 }
 
-// openCommentEditor opens an empty markdown file in $EDITOR; saving it with
-// content posts the comment, leaving it empty discards it.
+// openCommentEditor loads the people the comment can mention, then opens the
+// comment editor.
 func (m Model) openCommentEditor() (tea.Model, tea.Cmd) {
-	workItemID := m.commentsWorkItemID
-	f, err := os.CreateTemp("", fmt.Sprintf("cmdban-comment-%d-*.md", workItemID))
+	return m.loadMentionUsers(m.commentsWorkItemID)
+}
+
+// launchCommentEditor opens an empty markdown file in $EDITOR, with @mention
+// completion in Neovim; saving it with content posts the comment, leaving it
+// empty discards it.
+func (m Model) launchCommentEditor(workItemID int, users []azuredevops.IdentityRef) (tea.Model, tea.Cmd) {
+	session, err := newCommentEditorSession(workItemID, users)
 	if err != nil {
-		m.message = "Error creating temp file: " + err.Error()
+		m.message = "Error preparing comment editor: " + err.Error()
 		m.logs.Error(m.message)
 		return m, nil
 	}
-	f.Close()
 
-	return m, tea.ExecProcess(editorCommand(f.Name()), func(err error) tea.Msg {
-		return commentEditorFinishedMsg{tempPath: f.Name(), workItemID: workItemID, execErr: err}
+	return m, tea.ExecProcess(session.command(editorName()), func(err error) tea.Msg {
+		return commentEditorFinishedMsg{
+			tempDir:      session.dir,
+			commentPath:  session.commentPath,
+			workItemID:   workItemID,
+			mentionUsers: users,
+			execErr:      err,
+		}
 	})
 }
 
 func (m Model) handleCommentEditorFinished(msg commentEditorFinishedMsg) (tea.Model, tea.Cmd) {
-	defer os.Remove(msg.tempPath)
+	defer os.RemoveAll(msg.tempDir)
 
 	if msg.execErr != nil {
 		m.message = "Editor error: " + msg.execErr.Error()
 		m.logs.Error(m.message)
 		return m, nil
 	}
-	content, err := os.ReadFile(msg.tempPath)
+	content, err := os.ReadFile(msg.commentPath)
 	if err != nil {
 		m.message = "Error reading comment: " + err.Error()
 		m.logs.Error(m.message)
@@ -170,7 +198,7 @@ func (m Model) handleCommentEditorFinished(msg commentEditorFinishedMsg) (tea.Mo
 	}
 
 	m.message = "Posting comment..."
-	return m, m.postComment(msg.workItemID, text)
+	return m, m.postComment(msg.workItemID, azuredevops.ResolveMentions(text, msg.mentionUsers))
 }
 
 func (m Model) postComment(workItemID int, text string) tea.Cmd {

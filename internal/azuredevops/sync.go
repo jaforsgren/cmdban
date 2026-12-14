@@ -431,6 +431,16 @@ func AddComment(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int, te
 	return nil
 }
 
+// FetchTeamMembers returns the people on the board's team.
+func FetchTeamMembers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef, error) {
+	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
+	members, err := client.FetchTeamMembers()
+	if err != nil {
+		return nil, fmt.Errorf("fetching members of team %q: %w", adoCfg.Team, err)
+	}
+	return members, nil
+}
+
 func PushStateChange(adoCfg *config.AzureDevOpsConfig, pat string, t *task.Task, newLane task.Status) error {
 	if t.ADOItemID == 0 {
 		return fmt.Errorf("task %q has no ADO item ID", t.ID)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -167,13 +168,19 @@ func TestLocalTaskViewFillsTerminalHeight(t *testing.T) {
 	}
 }
 
-func writeCommentFile(t *testing.T, content string) string {
+// finishedCommentEditor is the message the editor sends once closed on a
+// comment saved with content.
+func finishedCommentEditor(t *testing.T, content string) commentEditorFinishedMsg {
 	t.Helper()
-	path := t.TempDir() + "/comment.md"
+	dir := filepath.Join(t.TempDir(), "session")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatalf("Mkdir() error = %v", err)
+	}
+	path := filepath.Join(dir, commentFileName)
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	return path
+	return commentEditorFinishedMsg{tempDir: dir, commentPath: path, workItemID: 1}
 }
 
 func TestAddKeyInCommentsViewOpensEditor(t *testing.T) {
@@ -188,9 +195,9 @@ func TestAddKeyInCommentsViewOpensEditor(t *testing.T) {
 
 func TestCommentEditorFinishedWithEmptyFileDiscards(t *testing.T) {
 	m := adoTestModel(adoTestConfig())
-	path := writeCommentFile(t, "  \n\n")
+	msg := finishedCommentEditor(t, "  \n\n")
 
-	got, cmd := m.Update(commentEditorFinishedMsg{tempPath: path, workItemID: 1})
+	got, cmd := m.Update(msg)
 
 	if cmd != nil {
 		t.Fatal("empty comment returned a command, want nothing posted")
@@ -198,16 +205,14 @@ func TestCommentEditorFinishedWithEmptyFileDiscards(t *testing.T) {
 	if got.(Model).message == "" {
 		t.Fatal("message = empty, want an explanation")
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("temp file still exists (err = %v), want it removed", err)
+	if _, err := os.Stat(msg.tempDir); !os.IsNotExist(err) {
+		t.Fatalf("temp dir still exists (err = %v), want it removed", err)
 	}
 }
 
 func TestCommentEditorFinishedWithContentPosts(t *testing.T) {
 	m := adoTestModel(adoTestConfig())
-	path := writeCommentFile(t, "**Looks good**\n")
-
-	_, cmd := m.Update(commentEditorFinishedMsg{tempPath: path, workItemID: 1})
+	_, cmd := m.Update(finishedCommentEditor(t, "**Looks good**\n"))
 
 	if cmd == nil {
 		t.Fatal("comment with content returned no command, want it posted")
@@ -216,9 +221,10 @@ func TestCommentEditorFinishedWithContentPosts(t *testing.T) {
 
 func TestCommentEditorErrorPostsNothing(t *testing.T) {
 	m := adoTestModel(adoTestConfig())
-	path := writeCommentFile(t, "text")
+	msg := finishedCommentEditor(t, "text")
+	msg.execErr = errBoom
 
-	got, cmd := m.Update(commentEditorFinishedMsg{tempPath: path, workItemID: 1, execErr: errBoom})
+	got, cmd := m.Update(msg)
 
 	if cmd != nil || got.(Model).message == "" {
 		t.Fatalf("editor error: cmd = %v, message = %q; want no post and an explanation", cmd, got.(Model).message)

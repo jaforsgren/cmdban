@@ -84,6 +84,7 @@ wikis:
 |---|---|
 | `~/.cmdban-pats.yaml` | Personal access tokens, managed with `:pats` |
 | `~/.cmdban-comment-reads.yaml` | Which Azure DevOps comments you have seen |
+| `~/.cmdban-mention-users.yaml` | Each board team's members, for `@` mentions in comments (refetched after a day) |
 
 ## Environment
 

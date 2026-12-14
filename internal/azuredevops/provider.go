@@ -165,6 +165,14 @@ func (p *Provider) AddComment(workItemID int, text string) error {
 	return AddComment(p.config, token, workItemID, text)
 }
 
+func (p *Provider) FetchTeamMembers() ([]IdentityRef, error) {
+	token, err := p.token()
+	if err != nil {
+		return nil, err
+	}
+	return FetchTeamMembers(p.config, token)
+}
+
 func (p *Provider) SaveCheckboxChanges(workItemID int, changes []task.CheckboxChange) error {
 	token, err := p.token()
 	if err != nil {

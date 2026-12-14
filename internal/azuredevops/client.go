@@ -455,6 +455,33 @@ func (c *Client) AddComment(workItemID int, text string) error {
 	return c.post(c.addCommentURL(workItemID), addCommentRequest{Text: text}, nil)
 }
 
+// teamMembersPageSize covers a whole team in one request; the endpoint's
+// default page is 100 members.
+const teamMembersPageSize = 1000
+
+func (c *Client) teamMembersURL() string {
+	return fmt.Sprintf(
+		"%s/%s/_apis/projects/%s/teams/%s/members?$top=%d&api-version=%s",
+		c.host, url.PathEscape(c.org), url.PathEscape(c.project), url.PathEscape(c.team), teamMembersPageSize, apiVersion,
+	)
+}
+
+// FetchTeamMembers returns the identities of the board's team, the people a
+// comment can mention.
+func (c *Client) FetchTeamMembers() ([]IdentityRef, error) {
+	var resp TeamMemberListResponse
+	if err := c.get(c.teamMembersURL(), &resp); err != nil {
+		return nil, err
+	}
+	members := make([]IdentityRef, 0, len(resp.Value))
+	for _, member := range resp.Value {
+		if member.Identity.ID != "" && member.Identity.UniqueName != "" {
+			members = append(members, member.Identity)
+		}
+	}
+	return members, nil
+}
+
 // TeamDefaultIterationPath returns the full work item iteration path of the
 // team's default iteration, used when a board has no iteration configured.
 func (c *Client) TeamDefaultIterationPath() (string, error) {

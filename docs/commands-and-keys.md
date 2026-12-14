@@ -82,6 +82,8 @@ Cards show a type glyph: ◆ story, ● bug, ▪ task, ★ feature, ♛ epic.
 
 Checkbox toggles on a work item stay local until saved, shown by a `*` after the card's count such as `2/4*`. They are kept in `~/.cmdban-checkbox-drafts.yaml`, so they survive refreshes and restarts.
 
+In Neovim, typing `@` in a comment lists your board's team, narrowing as you type on account name or display name; `tab` / `shift+tab` move through the list and `enter` inserts `@<jane@contoso.com>`. cmdban turns each one into an Azure DevOps mention when posting, so the person is notified, and shows mentions by name when reading comments. Other editors can type `@<account name>` by hand. The team is fetched once a day and cached in `~/.cmdban-mention-users.yaml`; if it can't be fetched the editor opens without completion.
+
 Cards with comments added since you last opened them show 💬 before the title. Opening the comments view or pane marks them read; the read state lives in `~/.cmdban-comment-reads.yaml`, and a work item's existing comments count as read the first time it syncs.
 
 ## Visual select

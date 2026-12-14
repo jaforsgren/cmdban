@@ -25,6 +25,7 @@ import (
 	"cmdban/internal/commentread"
 	"cmdban/internal/config"
 	"cmdban/internal/markdown"
+	"cmdban/internal/mentioncache"
 	"cmdban/internal/pat"
 	"cmdban/internal/task"
 )
@@ -103,6 +104,7 @@ type Model struct {
 	config             *config.Config
 	patStore           *pat.Store
 	commentReads       *commentread.Store
+	mentionUsers       *mentioncache.Store
 	checkboxDrafts     *checkboxdraft.Store
 	histories          *app.HistoryRegistry
 	keys               KeyMap
@@ -237,6 +239,10 @@ func NewModel(cfg *config.Config) Model {
 	if err != nil {
 		logs.Error("Error loading comment read state: " + err.Error())
 	}
+	mentionUsers, err := loadMentionCache()
+	if err != nil {
+		logs.Error("Error loading mention users: " + err.Error())
+	}
 	checkboxDrafts, err := loadCheckboxDrafts()
 	if err != nil {
 		logs.Error("Error loading checkbox drafts: " + err.Error())
@@ -247,6 +253,7 @@ func NewModel(cfg *config.Config) Model {
 		config:           cfg,
 		patStore:         patStore,
 		commentReads:     commentReads,
+		mentionUsers:     mentionUsers,
 		checkboxDrafts:   checkboxDrafts,
 		histories:        app.NewHistoryRegistry(),
 		keys:             DefaultKeyMap,
@@ -418,6 +425,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case adoMarkdownClosedMsg:
 		return m.handleADOMarkdownClosed(msg)
+
+	case mentionUsersLoadedMsg:
+		return m.handleMentionUsersLoaded(msg)
 
 	case commentEditorFinishedMsg:
 		return m.handleCommentEditorFinished(msg)
@@ -1747,11 +1757,14 @@ func (m Model) clearLane() (tea.Model, tea.Cmd) {
 const defaultEditor = "nvim"
 
 func editorCommand(filePath string) *exec.Cmd {
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		editor = defaultEditor
+	return exec.Command(editorName(), filePath)
+}
+
+func editorName() string {
+	if editor := os.Getenv("EDITOR"); editor != "" {
+		return editor
 	}
-	return exec.Command(editor, filePath)
+	return defaultEditor
 }
 
 func (m Model) openInEditor(filePath string) tea.Cmd {
