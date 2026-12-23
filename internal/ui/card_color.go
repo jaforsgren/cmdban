@@ -23,7 +23,7 @@ const (
 	firstCardColorNumber = 1
 )
 
-var cardColorPromptTextStyle = lipgloss.NewStyle().Foreground(TextColor)
+var cardColorPromptTextStyle = lipgloss.NewStyle().Foreground(ColorText)
 
 var cardColorChord = fmt.Sprintf("%s %s-%d", cardColorPrefixKey, cardColorClearKey, config.MaxCardColors)
 
@@ -45,7 +45,7 @@ func (m Model) cardColor(name string) lipgloss.Color {
 	if cardColor, ok := m.config.CardColorByName(name); ok {
 		return lipgloss.Color(cardColor.Color)
 	}
-	return SubtleColor
+	return ColorMuted
 }
 
 func (m Model) startCardColorChord() (tea.Model, tea.Cmd) {

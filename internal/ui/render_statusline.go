@@ -19,12 +19,12 @@ const (
 
 var (
 	statusLineModeStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("#FFFFFF")).
-				Background(ActiveColor).
+				Foreground(ColorText).
+				Background(ColorSelected).
 				Bold(true).
 				Padding(0, 1)
-	statusLineSegmentStyle = lipgloss.NewStyle().Foreground(SubtleColor)
-	statusLineMessageStyle = lipgloss.NewStyle().Foreground(WarningColor)
+	statusLineSegmentStyle = MutedStyle
+	statusLineMessageStyle = WarningStyle
 	statusLineLiveStyle    = topBarAutoRefreshStyle
 	commandLineStyle       = lipgloss.NewStyle().Padding(0, 1)
 )

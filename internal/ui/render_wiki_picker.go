@@ -38,11 +38,11 @@ const (
 )
 
 var (
-	wikiPickerBoxStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(BorderColor)
-	wikiPickerTitle    = lipgloss.NewStyle().Bold(true).Foreground(ActiveColor)
-	wikiPickerMatch    = lipgloss.NewStyle().Bold(true).Foreground(HighlightColor)
-	wikiPickerDim      = lipgloss.NewStyle().Foreground(SubtleColor)
-	wikiPickerHitLine  = lipgloss.NewStyle().Background(BorderColor)
+	wikiPickerBoxStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ColorBorder)
+	wikiPickerTitle    = lipgloss.NewStyle().Bold(true).Foreground(ColorAccent)
+	wikiPickerMatch    = lipgloss.NewStyle().Bold(true).Foreground(ColorInfo)
+	wikiPickerDim      = MutedStyle
+	wikiPickerHitLine  = lipgloss.NewStyle().Background(ColorBorder)
 )
 
 // renderWikiPicker lays the picker out like telescope: the prompt over the
@@ -52,10 +52,10 @@ func (m Model) renderWikiPicker() string {
 	listWidth := m.width * wikiPickerListShareNum / wikiPickerListShareDen
 	previewWidth := m.width - listWidth
 
-	prompt := m.renderPickerBox(listWidth, wikiPickerPromptRows, m.wikiPickerTitle()+"  "+m.pickerCount(), ansi.Truncate(m.textInput.View(), listWidth-wikiPickerBorderCols, ""), ActiveColor)
+	prompt := m.renderPickerBox(listWidth, wikiPickerPromptRows, m.wikiPickerTitle()+"  "+m.pickerCount(), ansi.Truncate(m.textInput.View(), listWidth-wikiPickerBorderCols, ""), ColorAccent)
 	resultsRows := max(height-lipgloss.Height(prompt)-wikiPickerBorderRows, 1)
-	results := m.renderPickerBox(listWidth, resultsRows, "Results", m.renderPickerResults(listWidth-wikiPickerBorderCols, resultsRows), BorderColor)
-	preview := m.renderPickerBox(previewWidth, height-wikiPickerBorderRows, m.pickerPreviewTitle(), m.renderPickerPreview(previewWidth-wikiPickerBorderCols, height-wikiPickerBorderRows), BorderColor)
+	results := m.renderPickerBox(listWidth, resultsRows, "Results", m.renderPickerResults(listWidth-wikiPickerBorderCols, resultsRows), ColorBorder)
+	preview := m.renderPickerBox(previewWidth, height-wikiPickerBorderRows, m.pickerPreviewTitle(), m.renderPickerPreview(previewWidth-wikiPickerBorderCols, height-wikiPickerBorderRows), ColorBorder)
 
 	return lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.JoinVertical(lipgloss.Left, prompt, results), preview)
 }
@@ -115,7 +115,7 @@ func (m Model) renderPickerResult(result wikiPickerResult, selected bool, width 
 	match := wikiPickerMatch.Background(base.GetBackground())
 	dim := wikiPickerDim.Background(base.GetBackground())
 	if selected {
-		dim = dim.Foreground(SelectedMetaColor)
+		dim = dim.Foreground(ColorSelectedMeta)
 	}
 
 	var line string

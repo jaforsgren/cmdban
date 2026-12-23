@@ -466,27 +466,27 @@ func (m Model) renderADOSetup() string {
 	if setup.editing != nil {
 		title = fmt.Sprintf("  Edit Azure DevOps Board %q", setup.editing.name)
 	}
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render(title))
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render(title))
 	rows = append(rows, "")
 
 	rows = append(rows, m.renderADOSetupBreadcrumb())
 	rows = append(rows, "")
 
 	if setup.loadError != "" {
-		rows = append(rows, lipgloss.NewStyle().Foreground(WarningColor).Render("  "+setup.loadError))
+		rows = append(rows, WarningStyle.Render("  "+setup.loadError))
 		rows = append(rows, "")
 	}
 
 	switch setup.step {
 	case adoSetupStepSelectPAT:
 		if setup.fromURL {
-			parsed := lipgloss.NewStyle().Foreground(HighlightColor).Render(
+			parsed := InfoStyle.Render(
 				fmt.Sprintf("  %s  /  %s  /  %s", setup.org, setup.project, setup.team),
 			)
 			rows = append(rows, parsed)
 			rows = append(rows, "")
 		}
-		rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  Select PAT  ·  j/k navigate  enter select  esc cancel"))
+		rows = append(rows, MutedStyle.Render("  Select PAT  ·  j/k navigate  enter select  esc cancel"))
 		rows = append(rows, "")
 		for i, p := range m.patStore.PATs {
 			rows = append(rows, renderADOSetupItem(p.Name, i == setup.selectorIndex))
@@ -494,9 +494,9 @@ func (m Model) renderADOSetup() string {
 
 	case adoSetupStepSelectOrg:
 		if setup.loading {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render("  Discovering organisations..."))
+			rows = append(rows, MutedStyle.Italic(true).Render("  Discovering organisations..."))
 		} else {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  Select Organisation  ·  j/k navigate  enter select  esc cancel"))
+			rows = append(rows, MutedStyle.Render("  Select Organisation  ·  j/k navigate  enter select  esc cancel"))
 			rows = append(rows, "")
 			for i, org := range setup.orgs {
 				rows = append(rows, renderADOSetupItem(org, i == setup.selectorIndex))
@@ -505,11 +505,11 @@ func (m Model) renderADOSetup() string {
 
 	case adoSetupStepSelectProject:
 		if setup.loading {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render(
+			rows = append(rows, MutedStyle.Italic(true).Render(
 				fmt.Sprintf("  Fetching projects from %s...", setup.org),
 			))
 		} else {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  Select Project  ·  j/k navigate  enter select  esc cancel"))
+			rows = append(rows, MutedStyle.Render("  Select Project  ·  j/k navigate  enter select  esc cancel"))
 			rows = append(rows, "")
 			for i, p := range setup.projects {
 				rows = append(rows, renderADOSetupItem(p, i == setup.selectorIndex))
@@ -518,19 +518,19 @@ func (m Model) renderADOSetup() string {
 
 	case adoSetupStepSelectTeam:
 		if setup.loading {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render(
+			rows = append(rows, MutedStyle.Italic(true).Render(
 				fmt.Sprintf("  Fetching teams in %s / %s...", setup.org, setup.project),
 			))
 		} else {
 			label := "Select Team"
 			if setup.fromURL {
 				label = "Confirm Team"
-				rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
+				rows = append(rows, MutedStyle.Render(
 					fmt.Sprintf("  %s / %s", setup.org, setup.project),
 				))
 				rows = append(rows, "")
 			}
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
+			rows = append(rows, MutedStyle.Render(
 				fmt.Sprintf("  %s  ·  j/k navigate  enter select  esc cancel", label),
 			))
 			rows = append(rows, "")
@@ -541,9 +541,9 @@ func (m Model) renderADOSetup() string {
 
 	case adoSetupStepSelectIteration:
 		if setup.loading {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render("  Fetching iterations..."))
+			rows = append(rows, MutedStyle.Italic(true).Render("  Fetching iterations..."))
 		} else {
-			rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  Select Iteration  ·  j/k navigate  enter select  esc cancel"))
+			rows = append(rows, MutedStyle.Render("  Select Iteration  ·  j/k navigate  enter select  esc cancel"))
 			rows = append(rows, "")
 			rows = append(rows, renderADOSetupItem("Current sprint (auto)", setup.selectorIndex == 0))
 			for i, it := range setup.iterations {
@@ -556,7 +556,7 @@ func (m Model) renderADOSetup() string {
 		}
 
 	case adoSetupStepEnterBoardName:
-		rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render("  Entering board name..."))
+		rows = append(rows, MutedStyle.Italic(true).Render("  Entering board name..."))
 	}
 
 	content := lipgloss.JoinVertical(lipgloss.Left, rows...)
@@ -573,11 +573,11 @@ func (m Model) renderADOSetupBreadcrumb() string {
 		var style lipgloss.Style
 		switch {
 		case i < stepIndex:
-			style = lipgloss.NewStyle().Foreground(SuccessColor)
+			style = SuccessStyle
 		case i == stepIndex:
-			style = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
+			style = InfoStyle.Bold(true)
 		default:
-			style = lipgloss.NewStyle().Foreground(SubtleColor)
+			style = MutedStyle
 		}
 		label := s
 		if i < stepIndex {
@@ -603,7 +603,7 @@ func (m Model) renderADOSetupBreadcrumb() string {
 		}
 		parts = append(parts, style.Render(label))
 	}
-	return "  " + strings.Join(parts, lipgloss.NewStyle().Foreground(SubtleColor).Render(" › "))
+	return "  " + strings.Join(parts, MutedStyle.Render(" › "))
 }
 
 // iterationDisplayName returns just the leaf name from a full ADO iteration path.
@@ -619,7 +619,7 @@ func renderADOSetupItem(label string, selected bool) string {
 	style := lipgloss.NewStyle()
 	if selected {
 		cursor = "▶ "
-		style = style.Foreground(lipgloss.Color("#FFFFFF")).Background(ActiveColor).Bold(true)
+		style = SelectedRowStyle
 	}
 	return cursor + style.Render(label)
 }

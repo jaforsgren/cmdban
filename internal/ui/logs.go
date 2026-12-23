@@ -47,16 +47,16 @@ func (m Model) renderLogs() string {
 	entries := m.logs.GetLogs()
 
 	var rows []string
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render(
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render(
 		fmt.Sprintf("  Logs (%d/%d)  ", len(entries), applog.Capacity()),
 	))
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
+	rows = append(rows, MutedStyle.Render(
 		"  j/k: scroll  g/G: top/bottom  x/c: clear  esc: close",
 	))
 	rows = append(rows, "")
 
 	if len(entries) == 0 {
-		rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render("  No log entries yet."))
+		rows = append(rows, MutedStyle.Italic(true).Render("  No log entries yet."))
 	} else {
 		start := m.logScroll
 		end := min(start+logsVisibleRows, len(entries))
@@ -72,14 +72,14 @@ func (m Model) renderLogs() string {
 // logLevelStyle colours an entry's level and message so errors stand out from routine info.
 func logLevelStyle(level applog.Level) lipgloss.Style {
 	if level == applog.LevelError {
-		return lipgloss.NewStyle().Foreground(WarningColor)
+		return ErrorStyle
 	}
-	return lipgloss.NewStyle().Foreground(TextColor)
+	return lipgloss.NewStyle().Foreground(ColorText)
 }
 
 func renderLogEntry(e applog.LogEntry) string {
 	style := logLevelStyle(e.Level)
-	timestamp := lipgloss.NewStyle().Foreground(SubtleColor).Render(e.Timestamp.Format(logTimestampFormat))
+	timestamp := MutedStyle.Render(e.Timestamp.Format(logTimestampFormat))
 	level := style.Bold(true).Render(fmt.Sprintf("%-*s", logLevelWidth, e.Level))
 	message := style.Render(strings.ReplaceAll(e.Message, "\n", " "))
 

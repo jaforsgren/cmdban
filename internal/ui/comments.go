@@ -29,12 +29,12 @@ const (
 var (
 	commentsPaneStyle = lipgloss.NewStyle().
 				Border(lipgloss.RoundedBorder()).
-				BorderForeground(BorderColor).
+				BorderForeground(ColorBorder).
 				Padding(0, 1)
-	commentsHeadingStyle = lipgloss.NewStyle().Bold(true).Foreground(HighlightColor)
-	commentsDimStyle     = lipgloss.NewStyle().Foreground(SubtleColor).Italic(true)
-	commentAuthorStyle   = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
-	commentDateStyle     = lipgloss.NewStyle().Foreground(SubtleColor)
+	commentsHeadingStyle = lipgloss.NewStyle().Bold(true).Foreground(ColorInfo)
+	commentsDimStyle     = MutedStyle.Italic(true)
+	commentAuthorStyle   = InfoStyle.Bold(true)
+	commentDateStyle     = MutedStyle
 )
 
 // openComments shows the selected work item's comments in their own view;

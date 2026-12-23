@@ -89,7 +89,7 @@ func TestMarkdownCardShowsColoredDiamond(t *testing.T) {
 	m, created := newCardColorTestModel(t)
 
 	plain, ok := m.cardGlyph(created)
-	if !ok || plain.symbol != cardColorGlyph || plain.color != SubtleColor {
+	if !ok || plain.symbol != cardColorGlyph || plain.color != ColorMuted {
 		t.Fatalf("uncolored glyph = %+v, %v", plain, ok)
 	}
 

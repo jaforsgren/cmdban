@@ -226,7 +226,7 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 	ti.CharLimit = 256
 	ti.Width = 50
 
-	mdStyles := markdown.DefaultStyles()
+	mdStyles := markdown.DefaultStyles(ColorMarkdownAccent)
 	mdRenderer := markdown.NewRenderer(mdStyles)
 
 	patStore, err := pat.Load()
@@ -2482,7 +2482,7 @@ func (m Model) renderLane(index int, status task.Status, width int, minimized bo
 	header := headerStyle.Width(width - 4).Render(
 		lipgloss.JoinHorizontal(lipgloss.Left,
 			statusName,
-			lipgloss.NewStyle().Foreground(SubtleColor).Render(
+			MutedStyle.Render(
 				" ("+strings.Repeat("●", min(count, 10))+")"),
 		),
 	)
@@ -2499,7 +2499,7 @@ func (m Model) renderLane(index int, status task.Status, width int, minimized bo
 
 	if len(tasks) == 0 {
 		empty := lipgloss.NewStyle().
-			Foreground(SubtleColor).
+			Foreground(ColorMuted).
 			Italic(true).
 			Width(width - 4).
 			Render("(empty)")
@@ -2519,14 +2519,14 @@ func (m Model) renderLane(index int, status task.Status, width int, minimized bo
 		visible, above, below := laneScrollWindow(rendered, activeIdx, contentHeight)
 		if above > 0 {
 			taskViews = append(taskViews, lipgloss.NewStyle().
-				Foreground(SubtleColor).
+				Foreground(ColorMuted).
 				Width(width-4).
 				Render(fmt.Sprintf("  ▲ %d more", above)))
 		}
 		taskViews = append(taskViews, visible...)
 		if below > 0 {
 			taskViews = append(taskViews, lipgloss.NewStyle().
-				Foreground(SubtleColor).
+				Foreground(ColorMuted).
 				Width(width-4).
 				Render(fmt.Sprintf("  ▼ %d more", below)))
 		}
@@ -2631,14 +2631,6 @@ func sharedTag(a, b *task.Task) string {
 	return ""
 }
 
-var tagBarPalette = []lipgloss.Color{
-	lipgloss.Color("#db6a39"),
-	lipgloss.Color("#38b555"),
-	lipgloss.Color("#4a9eda"),
-	lipgloss.Color("#c39bd3"),
-	lipgloss.Color("#e6c229"),
-}
-
 // tagBarColor deterministically maps a tag name to a palette color so the
 // same tag always renders with the same group bar color.
 func tagBarColor(tag string) lipgloss.Color {
@@ -2660,13 +2652,13 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 	case selected && isDone:
 		style = SelectedDoneTaskStyle
 	case selected && t.Marked:
-		style = SelectedTaskStyle.Foreground(lipgloss.Color("#AAAAAA"))
+		style = SelectedTaskStyle.Foreground(ColorSelectedDim)
 	case selected:
 		style = SelectedTaskStyle
 	case isDone:
 		style = DoneTaskStyle
 	case t.Marked:
-		style = TaskStyle.Foreground(SubtleColor)
+		style = TaskStyle.Foreground(ColorMuted)
 	default:
 		style = TaskStyle
 	}
@@ -2692,9 +2684,9 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 
 	// Inline segments must carry the card's background: their trailing ANSI
 	// reset would otherwise clear the selection highlight behind them.
-	metaColor := SubtleColor
+	metaColor := ColorMuted
 	if selected {
-		metaColor = SelectedMetaColor
+		metaColor = ColorSelectedMeta
 	}
 	metaStyle := lipgloss.NewStyle().Foreground(metaColor).Background(style.GetBackground())
 
@@ -2759,7 +2751,7 @@ func (m Model) renderFooter() string {
 		if m.inputError == "" {
 			return input
 		}
-		inputError := lipgloss.NewStyle().Foreground(WarningColor).Render("  " + m.inputError)
+		inputError := WarningStyle.Render("  " + m.inputError)
 		return lipgloss.JoinVertical(lipgloss.Left, inputError, input)
 	}
 
@@ -2848,7 +2840,7 @@ func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string)
 	visibleContent := strings.Join(visibleLines, "\n")
 
 	statusLine := lipgloss.NewStyle().
-		Foreground(SubtleColor).
+		Foreground(ColorMuted).
 		Render(strings.Repeat("─", width-detailPaneContentInsetCols))
 
 	tags := ""
@@ -2858,17 +2850,17 @@ func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string)
 			tagStrs[i] = "@" + tag
 		}
 		tags = lipgloss.NewStyle().
-			Foreground(HighlightColor).
+			Foreground(ColorInfo).
 			Render(strings.Join(tagStrs, " "))
 	}
 
 	footer := lipgloss.NewStyle().
-		Foreground(SubtleColor).
+		Foreground(ColorMuted).
 		Render("Status: " + string(t.Status) + "  " + tags + "  " + footerHint)
 
 	detailStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(ActiveColor).
+		BorderForeground(ColorFocus).
 		Padding(1, 2).
 		Width(width - 4).
 		Height(availableHeight + 2)
@@ -2932,7 +2924,7 @@ const readPaneFixedRows = 6
 func (m Model) renderReadPane(width, scroll int, heading, meta string, lines []string, footerHint string) string {
 	availableHeight := m.bodyHeight() - detailPaneChromeRows
 
-	separator := lipgloss.NewStyle().Foreground(SubtleColor).
+	separator := MutedStyle.
 		Render(strings.Repeat("─", width-detailPaneContentInsetCols))
 
 	scroll = max(min(scroll, len(lines)-1), 0)
@@ -2941,19 +2933,19 @@ func (m Model) renderReadPane(width, scroll int, heading, meta string, lines []s
 
 	detailStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(ActiveColor).
+		BorderForeground(ColorFocus).
 		Padding(1, 2).
 		Width(width - 4).
 		Height(availableHeight + 2)
 
 	return detailStyle.Render(
 		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render(heading),
-			lipgloss.NewStyle().Foreground(SubtleColor).Render(meta),
+			lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render(heading),
+			MutedStyle.Render(meta),
 			separator,
 			visibleBody,
 			separator,
-			lipgloss.NewStyle().Foreground(SubtleColor).Render(footerHint),
+			MutedStyle.Render(footerHint),
 		),
 	)
 }
@@ -3207,8 +3199,8 @@ func (m Model) renderMoveBoardSelector() string {
 	}
 
 	var rows []string
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render(title))
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  j/k: navigate  enter: move  esc: cancel"))
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render(title))
+	rows = append(rows, MutedStyle.Render("  j/k: navigate  enter: move  esc: cancel"))
 	rows = append(rows, "")
 
 	if len(targets) == 0 {
@@ -3223,16 +3215,16 @@ func (m Model) renderMoveBoardSelector() string {
 
 		nameStyle := lipgloss.NewStyle()
 		if i == m.moveBoardIndex {
-			nameStyle = nameStyle.Foreground(lipgloss.Color("#FFFFFF")).Background(ActiveColor).Bold(true)
+			nameStyle = SelectedRowStyle
 		}
 
 		adoBadge := ""
 		dir := ""
 		if b.Type == config.BoardTypeAzureDevOps {
-			adoBadge = lipgloss.NewStyle().Foreground(HighlightColor).Render(" [ADO]")
-			dir = lipgloss.NewStyle().Foreground(SubtleColor).Render("  not supported as a move target")
+			adoBadge = InfoStyle.Render(" [ADO]")
+			dir = MutedStyle.Render("  not supported as a move target")
 		} else if b.Directory != "" {
-			dir = lipgloss.NewStyle().Foreground(SubtleColor).Render("  " + b.Directory)
+			dir = MutedStyle.Render("  " + b.Directory)
 		}
 
 		row := cursor + nameStyle.Render(b.Name) + adoBadge + "\n" + dir
@@ -3255,8 +3247,8 @@ func (m Model) renderBoardSelector() string {
 	}
 
 	var rows []string
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render("  Select Board  "))
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render("  j/k: navigate  enter: select  space: enable/disable  a: new local  A: new ADO  e: edit  r: rename  esc: cancel"))
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render("  Select Board  "))
+	rows = append(rows, MutedStyle.Render("  j/k: navigate  enter: select  space: enable/disable  a: new local  A: new ADO  e: edit  r: rename  esc: cancel"))
 	rows = append(rows, "")
 
 	for i, b := range boards {
@@ -3266,35 +3258,35 @@ func (m Model) renderBoardSelector() string {
 			cursor = "▶ "
 		}
 
-		checkbox := lipgloss.NewStyle().Foreground(SuccessColor).Render(boardEnabledCheckbox)
+		checkbox := SuccessStyle.Render(boardEnabledCheckbox)
 		if b.Disabled {
-			checkbox = lipgloss.NewStyle().Foreground(SubtleColor).Render(boardDisabledCheckbox)
+			checkbox = MutedStyle.Render(boardDisabledCheckbox)
 		}
 
 		nameStyle := lipgloss.NewStyle()
 		if i == m.boardSelectorIndex {
-			nameStyle = nameStyle.Foreground(lipgloss.Color("#FFFFFF")).Background(ActiveColor).Bold(true)
+			nameStyle = SelectedRowStyle
 		} else if b.Disabled {
-			nameStyle = nameStyle.Foreground(SubtleColor)
+			nameStyle = nameStyle.Foreground(ColorMuted)
 		} else if active {
-			nameStyle = nameStyle.Foreground(HighlightColor).Bold(true)
+			nameStyle = nameStyle.Foreground(ColorInfo).Bold(true)
 		}
 
 		activeMark := ""
 		if active {
-			activeMark = lipgloss.NewStyle().Foreground(SuccessColor).Render(" ✓")
+			activeMark = SuccessStyle.Render(" ✓")
 		}
 
 		adoBadge := ""
 		if b.Type == config.BoardTypeAzureDevOps {
-			adoBadge = lipgloss.NewStyle().Foreground(HighlightColor).Render(" [ADO]")
+			adoBadge = InfoStyle.Render(" [ADO]")
 		}
 
 		dir := ""
 		if b.Type != config.BoardTypeAzureDevOps && b.Directory != "" {
-			dir = lipgloss.NewStyle().Foreground(SubtleColor).Render("  " + b.Directory)
+			dir = MutedStyle.Render("  " + b.Directory)
 		} else if b.Type == config.BoardTypeAzureDevOps && b.AzureDevOps != nil {
-			dir = lipgloss.NewStyle().Foreground(SubtleColor).Render(
+			dir = MutedStyle.Render(
 				fmt.Sprintf("  %s / %s / %s", b.AzureDevOps.Org, b.AzureDevOps.Project, b.AzureDevOps.Team),
 			)
 		}
@@ -3311,14 +3303,14 @@ func (m Model) renderPATManager() string {
 	pats := m.patStore.PATs
 
 	var rows []string
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render("  PAT Manager  "))
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render("  PAT Manager  "))
+	rows = append(rows, MutedStyle.Render(
 		"  j/k: navigate  a: add  x: delete  space: reveal  esc: close",
 	))
 	rows = append(rows, "")
 
 	if len(pats) == 0 {
-		rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Render("  No PATs stored yet. Press 'a' to add one."))
+		rows = append(rows, MutedStyle.Italic(true).Render("  No PATs stored yet. Press 'a' to add one."))
 	}
 
 	for i, p := range pats {
@@ -3329,15 +3321,15 @@ func (m Model) renderPATManager() string {
 
 		nameStyle := lipgloss.NewStyle()
 		if i == m.patSelectorIndex {
-			nameStyle = nameStyle.Foreground(lipgloss.Color("#FFFFFF")).Background(ActiveColor).Bold(true)
+			nameStyle = SelectedRowStyle
 		}
 
 		var tokenDisplay string
 		if i == m.revealedPATIndex {
-			tokenDisplay = lipgloss.NewStyle().Foreground(WarningColor).Render(p.Token)
+			tokenDisplay = WarningStyle.Render(p.Token)
 		} else {
 			masked := maskToken(p.Token)
-			tokenDisplay = lipgloss.NewStyle().Foreground(SubtleColor).Render(masked)
+			tokenDisplay = MutedStyle.Render(masked)
 		}
 
 		row := cursor + nameStyle.Render(fmt.Sprintf("%-20s", p.Name)) + "  " + tokenDisplay
@@ -3345,12 +3337,12 @@ func (m Model) renderPATManager() string {
 	}
 
 	rows = append(rows, "")
-	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
+	rows = append(rows, MutedStyle.Render(
 		fmt.Sprintf("  Stored in %s (0600)", pat.DefaultStorePath()),
 	))
 
 	if m.message != "" {
-		rows = append(rows, lipgloss.NewStyle().Foreground(SuccessColor).Render("  "+m.message))
+		rows = append(rows, SuccessStyle.Render("  "+m.message))
 	}
 
 	content := lipgloss.JoinVertical(lipgloss.Left, rows...)

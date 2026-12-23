@@ -61,13 +61,13 @@ func (m Model) renderWikiList(width int) string {
 	textWidth := max(laneWidth-wikiListChromeCols, 1)
 
 	header := ActiveLaneHeaderStyle.Width(textWidth).Render(
-		wikiListTitle + lipgloss.NewStyle().Foreground(SubtleColor).Render(fmt.Sprintf(" (%d)", len(m.config.Wikis))),
+		wikiListTitle + MutedStyle.Render(fmt.Sprintf(" (%d)", len(m.config.Wikis))),
 	)
 	lines := []string{header}
 
 	rows := m.wikiRows()
 	if len(rows) == 0 {
-		lines = append(lines, lipgloss.NewStyle().Foreground(SubtleColor).Italic(true).Width(textWidth).Render(wikiEmptyHint))
+		lines = append(lines, MutedStyle.Italic(true).Width(textWidth).Render(wikiEmptyHint))
 	} else {
 		rendered := make([]string, len(rows))
 		for i, row := range rows {
@@ -75,7 +75,7 @@ func (m Model) renderWikiList(width int) string {
 		}
 		contentHeight := max(availableHeight-lipgloss.Height(header)-wikiScrollIndicatorRows, 1)
 		visible, above, below := laneScrollWindow(rendered, m.wiki.selected, contentHeight)
-		indicator := lipgloss.NewStyle().Foreground(SubtleColor).Width(textWidth)
+		indicator := MutedStyle.Width(textWidth)
 		if above > 0 {
 			lines = append(lines, indicator.Render(fmt.Sprintf("  ▲ %d more", above)))
 		}
@@ -92,10 +92,10 @@ func (m Model) renderWikiList(width int) string {
 // it sits, an expand marker, its title, and how many pages it holds.
 func (m Model) renderWikiRow(row wikiRow, selected bool, width int) string {
 	style := TaskStyle
-	metaColor := SubtleColor
+	metaColor := ColorMuted
 	if selected {
 		style = SelectedTaskStyle
-		metaColor = SelectedMetaColor
+		metaColor = ColorSelectedMeta
 	}
 	if row.depth() == 0 {
 		style = style.Bold(true)

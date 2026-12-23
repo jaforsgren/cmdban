@@ -22,10 +22,10 @@ const (
 
 var (
 	prTitleStyle  = lipgloss.NewStyle().Bold(true)
-	prDimStyle    = lipgloss.NewStyle().Foreground(SubtleColor)
-	prGoodStyle   = lipgloss.NewStyle().Foreground(SuccessColor)
-	prBadStyle    = lipgloss.NewStyle().Foreground(WarningColor)
-	prPickerTitle = lipgloss.NewStyle().Bold(true).Foreground(HighlightColor)
+	prDimStyle    = MutedStyle
+	prGoodStyle   = SuccessStyle
+	prBadStyle    = WarningStyle
+	prPickerTitle = lipgloss.NewStyle().Bold(true).Foreground(ColorInfo)
 )
 
 type linkedPRsLoadedMsg struct {

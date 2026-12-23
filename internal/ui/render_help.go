@@ -21,10 +21,10 @@ const (
 )
 
 var (
-	helpHeadingStyle = lipgloss.NewStyle().Bold(true).Foreground(ActiveColor)
-	helpKeyStyle     = lipgloss.NewStyle().Bold(true).Foreground(HighlightColor)
-	helpDescStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("252"))
-	helpDimStyle     = lipgloss.NewStyle().Foreground(SubtleColor)
+	helpHeadingStyle = lipgloss.NewStyle().Bold(true).Foreground(ColorAccent)
+	helpKeyStyle     = lipgloss.NewStyle().Bold(true).Foreground(ColorInfo)
+	helpDescStyle    = lipgloss.NewStyle().Foreground(ColorHelpText)
+	helpDimStyle     = MutedStyle
 )
 
 type helpSection struct {

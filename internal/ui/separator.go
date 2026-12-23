@@ -19,8 +19,8 @@ const (
 )
 
 var (
-	separatorStyle         = lipgloss.NewStyle().Foreground(SubtleColor)
-	selectedSeparatorStyle = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
+	separatorStyle         = MutedStyle
+	selectedSeparatorStyle = InfoStyle.Bold(true)
 )
 
 func (m Model) createSeparator() (tea.Model, tea.Cmd) {

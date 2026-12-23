@@ -12,13 +12,13 @@ type typeGlyph struct {
 // selection highlight.
 var (
 	typeGlyphs = map[string]typeGlyph{
-		"User Story": {"◆", lipgloss.Color("#6c9bd2")},
-		"Bug":        {"●", lipgloss.Color("#c96a6a")},
-		"Task":       {"▪", lipgloss.Color("#c9b46a")},
-		"Feature":    {"★", lipgloss.Color("#a58bd0")},
-		"Epic":       {"♛", lipgloss.Color("#d09a6a")},
+		"User Story": {"◆", ColorTypeUserStory},
+		"Bug":        {"●", ColorTypeBug},
+		"Task":       {"▪", ColorTypeTask},
+		"Feature":    {"★", ColorTypeFeature},
+		"Epic":       {"♛", ColorTypeEpic},
 	}
-	fallbackTypeGlyph = typeGlyph{"•", SubtleColor}
+	fallbackTypeGlyph = typeGlyph{"•", ColorMuted}
 )
 
 func glyphForType(workItemType string) typeGlyph {

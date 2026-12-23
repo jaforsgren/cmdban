@@ -15,9 +15,9 @@ func TestSelectedCardKeepsHighlightBehindInlineSegments(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(previousProfile) })
 
-	activeBackground := lipgloss.NewStyle().Background(ActiveColor).Render(" ")
+	activeBackground := lipgloss.NewStyle().Background(ColorSelected).Render(" ")
 	activeBackgroundSGR := sgrParams(activeBackground)
-	selectedMetaForegroundSGR := sgrParams(lipgloss.NewStyle().Foreground(SelectedMetaColor).Render(" "))
+	selectedMetaForegroundSGR := sgrParams(lipgloss.NewStyle().Foreground(ColorSelectedMeta).Render(" "))
 
 	m := adoTestModel(t, adoTestConfig())
 	card := &task.Task{Title: "card", ADOItemID: 42, Tags: []string{"sejfa"}, CheckboxDone: 1, CheckboxTotal: 2}

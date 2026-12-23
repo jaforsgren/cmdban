@@ -38,16 +38,16 @@ var (
 			Padding(0, 1).
 			BorderStyle(lipgloss.NormalBorder()).
 			BorderBottom(true).
-			BorderForeground(BorderColor)
-	topBarTitleStyle       = lipgloss.NewStyle().Foreground(ActiveColor).Bold(true)
-	topBarHeadingStyle     = lipgloss.NewStyle().Foreground(SubtleColor).Bold(true)
-	topBarSeparatorStyle   = lipgloss.NewStyle().Foreground(BorderColor)
-	topBarLabelStyle       = lipgloss.NewStyle().Foreground(ActiveColor)
-	topBarValueStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
-	topBarDimStyle         = lipgloss.NewStyle().Foreground(SubtleColor)
-	topBarActiveStyle      = lipgloss.NewStyle().Foreground(SuccessColor).Bold(true)
-	topBarKeyStyle         = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
-	topBarAutoRefreshStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#a05a5a"))
+			BorderForeground(ColorBorder)
+	topBarTitleStyle       = lipgloss.NewStyle().Foreground(ColorAccent).Bold(true)
+	topBarHeadingStyle     = MutedStyle.Bold(true)
+	topBarSeparatorStyle   = lipgloss.NewStyle().Foreground(ColorBorder)
+	topBarLabelStyle       = lipgloss.NewStyle().Foreground(ColorAccent)
+	topBarValueStyle       = lipgloss.NewStyle().Foreground(ColorTopBarValue)
+	topBarDimStyle         = MutedStyle
+	topBarActiveStyle      = SuccessStyle.Bold(true)
+	topBarKeyStyle         = InfoStyle.Bold(true)
+	topBarAutoRefreshStyle = lipgloss.NewStyle().Foreground(ColorAutoRefreshOn)
 )
 
 func (m Model) visibleTopBarHeight() int {

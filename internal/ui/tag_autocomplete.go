@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -101,11 +99,11 @@ func (a tagAutocomplete) visibleWindow() ([]string, int) {
 
 func (a tagAutocomplete) render() string {
 	if len(a.matches) == 0 {
-		return lipgloss.NewStyle().Foreground(SubtleColor).Render("  no matching tags — enter adds a new one")
+		return MutedStyle.Render("  no matching tags — enter adds a new one")
 	}
 	visible, start := a.visibleWindow()
-	selectedStyle := lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
-	subtleStyle := lipgloss.NewStyle().Foreground(SubtleColor)
+	selectedStyle := InfoStyle.Bold(true)
+	subtleStyle := MutedStyle
 	lines := make([]string, 0, len(visible)+1)
 	for i, tag := range visible {
 		if start+i == a.selected {
