@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

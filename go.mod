@@ -1,4 +1,4 @@
-module cmdban
+module github.com/jaforsgren/cmdban
 
 go 1.25.1
 

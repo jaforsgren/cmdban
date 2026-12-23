@@ -3,7 +3,7 @@ package mentioncache
 import (
 	"time"
 
-	"cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
 )
 
 // Store keeps the people comments can mention, per Azure DevOps

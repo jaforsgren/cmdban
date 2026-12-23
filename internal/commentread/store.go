@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (

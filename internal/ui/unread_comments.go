@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"cmdban/internal/commentread"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/commentread"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const unreadCommentsMarker = "💬 "

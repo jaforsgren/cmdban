@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/checkboxdraft"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/checkboxdraft"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // Checkbox chords reuse the delete prompt opened by x: a digit toggles that

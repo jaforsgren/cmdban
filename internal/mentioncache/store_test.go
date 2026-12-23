@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
 )
 
 var (

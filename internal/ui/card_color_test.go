@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 func newCardColorTestModel(t *testing.T) (Model, *task.Task) {

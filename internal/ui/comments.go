@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

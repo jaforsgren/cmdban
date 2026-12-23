@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (

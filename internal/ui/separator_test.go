@@ -7,7 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const separatorTestWidth = 30

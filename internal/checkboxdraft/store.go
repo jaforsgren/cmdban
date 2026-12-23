@@ -8,8 +8,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"cmdban/internal/fsutil"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

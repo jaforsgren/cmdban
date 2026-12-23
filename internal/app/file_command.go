@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (

@@ -1,6 +1,6 @@
 package checkboxdraft
 
-import "cmdban/internal/task"
+import "github.com/jaforsgren/cmdban/internal/task"
 
 // Store keeps checkbox toggles on Azure DevOps work items until they are
 // saved, so they survive board syncs and restarts.

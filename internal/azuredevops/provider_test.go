@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"cmdban/internal/app"
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/app"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 func TestProviderReportsMissingPAT(t *testing.T) {

@@ -8,9 +8,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/applog"
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/applog"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 var errBoom = errors.New("boom")

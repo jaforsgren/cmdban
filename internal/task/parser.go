@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (

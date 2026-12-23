@@ -9,8 +9,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 type adoSetupStep int

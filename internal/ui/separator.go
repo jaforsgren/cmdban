@@ -6,7 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // A separator is a divider card on a markdown board: a plain rule until it's

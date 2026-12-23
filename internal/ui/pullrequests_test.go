@@ -7,9 +7,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 func testPRSummary() azuredevops.PullRequestSummary {

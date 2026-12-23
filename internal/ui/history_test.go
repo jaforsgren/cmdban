@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

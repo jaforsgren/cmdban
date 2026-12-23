@@ -7,8 +7,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const markdownNone = "_None._"

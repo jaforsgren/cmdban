@@ -8,8 +8,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // The card colour chord: C, then a digit picks that preset from the config's

@@ -11,8 +11,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/mentioncache"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/mentioncache"
 )
 
 // mentionCompleteScript is sourced into Neovim to complete @mentions in the

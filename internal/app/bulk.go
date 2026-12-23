@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // BulkMove moves tasks to lane as one undo step, skipping those already there.

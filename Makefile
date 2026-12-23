@@ -1,36 +1,43 @@
+.PHONY: run build test lint fmt tidy install clean help kit-diff
+
 BINARY_NAME=cmdban
-BUILD_DIR=bin
-GO=go
+MODULE=github.com/jaforsgren/cmdban
+VERSION?=dev
+GIT_COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
+BUILD_DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
+LDFLAGS=-ldflags "-X $(MODULE)/internal/version.Version=$(VERSION) \
+	-X $(MODULE)/internal/version.GitCommit=$(GIT_COMMIT) \
+	-X $(MODULE)/internal/version.BuildDate=$(BUILD_DATE)"
 
-.PHONY: all build run test clean tidy lint install uninstall
-
-all: build
-
-build:
-	$(GO) build -o $(BINARY_NAME) .
-
-run: build
+run: build ## Build and start the board
 	./$(BINARY_NAME)
 
-test:
-	$(GO) test ./... -v
+build: ## Build the binary with version injection
+	go build $(LDFLAGS) -o $(BINARY_NAME) ./cmd/$(BINARY_NAME)
 
-test-coverage:
-	$(GO) test ./... -coverprofile=coverage.out
-	$(GO) tool cover -html=coverage.out -o coverage.html
+test: ## Run tests with race detection and coverage
+	go test -race -coverprofile=coverage.out ./...
 
-tidy:
-	$(GO) mod tidy
-
-lint:
+lint: ## Run golangci-lint
 	golangci-lint run
 
-clean:
-	rm -f $(BINARY_NAME)
-	rm -f coverage.out coverage.html
+fmt: ## Format code
+	go fmt ./...
 
-install: build
-	cp $(BINARY_NAME) /usr/local/bin/
+tidy: ## Tidy go.mod and go.sum
+	go mod tidy
 
-uninstall:
-	rm -f /usr/local/bin/$(BINARY_NAME)
+install: ## Install the binary to $GOPATH/bin
+	go install $(LDFLAGS) ./cmd/$(BINARY_NAME)
+
+clean: ## Remove build artifacts
+	rm -f $(BINARY_NAME) coverage.out
+	go clean
+
+help: ## Show all targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
+
+kit-diff: ## Show drift from LGTMFaster's canonical UI kit
+	diff -r ../LGTMFaster/internal/ui/kit internal/ui/kit
+
+.DEFAULT_GOAL := help

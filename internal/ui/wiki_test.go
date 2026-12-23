@@ -9,9 +9,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/config"
-	"cmdban/internal/pat"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/pat"
 )
 
 func wikiTestConfig() *config.Config {

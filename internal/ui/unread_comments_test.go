@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cmdban/internal/commentread"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/commentread"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // unreadTestModel syncs the board once so every card's comments count as

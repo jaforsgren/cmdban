@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 func TestApplyCheckboxChangesKeepsUnmodelledHTML(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 func TestParseWikiURLReadsPageIDAndSlug(t *testing.T) {

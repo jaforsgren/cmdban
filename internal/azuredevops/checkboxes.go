@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"regexp"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

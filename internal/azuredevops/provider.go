@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"strings"
 
-	"cmdban/internal/app"
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/app"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // Provider is one ADO board's connection, resolving its PAT on each call so a

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"cmdban/internal/applog"
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/mentioncache"
+	"github.com/jaforsgren/cmdban/internal/applog"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/mentioncache"
 )
 
 var mentionEditorTestUsers = []azuredevops.IdentityRef{

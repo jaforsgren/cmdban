@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
 )
 
 const (

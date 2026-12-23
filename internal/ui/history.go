@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/app"
+	"github.com/jaforsgren/cmdban/internal/app"
 )
 
 const (

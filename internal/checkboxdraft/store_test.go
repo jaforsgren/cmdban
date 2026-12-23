@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const testOrg = "org"

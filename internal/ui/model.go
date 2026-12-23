@@ -18,16 +18,16 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"cmdban/internal/app"
-	"cmdban/internal/applog"
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/checkboxdraft"
-	"cmdban/internal/commentread"
-	"cmdban/internal/config"
-	"cmdban/internal/markdown"
-	"cmdban/internal/mentioncache"
-	"cmdban/internal/pat"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/app"
+	"github.com/jaforsgren/cmdban/internal/applog"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/checkboxdraft"
+	"github.com/jaforsgren/cmdban/internal/commentread"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/markdown"
+	"github.com/jaforsgren/cmdban/internal/mentioncache"
+	"github.com/jaforsgren/cmdban/internal/pat"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (

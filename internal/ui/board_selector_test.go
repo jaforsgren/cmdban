@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 func TestBoardSelectorSpaceTogglesDisabledAndPersists(t *testing.T) {

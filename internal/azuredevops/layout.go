@@ -3,7 +3,7 @@ package azuredevops
 import (
 	"fmt"
 
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 // ApplyBoardLayout rewrites a board's lanes to mirror the ADO Kanban board's

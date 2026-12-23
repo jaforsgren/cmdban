@@ -8,8 +8,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"cmdban/internal/azuredevops"
-	"cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (

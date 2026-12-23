@@ -1,6 +1,6 @@
 package app
 
-import "cmdban/internal/task"
+import "github.com/jaforsgren/cmdban/internal/task"
 
 // RemoteSnapshot is a work item's undoable fields at one revision, in the
 // remote's raw format so restoring them loses nothing.

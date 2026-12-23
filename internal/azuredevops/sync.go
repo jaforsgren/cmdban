@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 func stateForLane(cfg *config.AzureDevOpsConfig, lane task.Status) string {

@@ -3,7 +3,7 @@ package app
 import (
 	"reflect"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // remoteCommand restores a work item's fields. Each write is conditional on

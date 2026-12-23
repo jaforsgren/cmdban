@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 const testColumnField = "WEF_ABC_Kanban.Column"

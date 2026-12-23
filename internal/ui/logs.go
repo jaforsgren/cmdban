@@ -7,7 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"cmdban/internal/applog"
+	"github.com/jaforsgren/cmdban/internal/applog"
 )
 
 const logsVisibleRows = 15

@@ -22,13 +22,13 @@ Read cards one after another in a single lane with the details beside the list (
 
 ```bash
 make build      # build ./cmdban
-make install    # copy to /usr/local/bin
+make install    # go install into $GOPATH/bin
 ```
 
 Or build directly with Go:
 
 ```bash
-go build -o cmdban .
+go install github.com/jaforsgren/cmdban/cmd/cmdban@latest
 ```
 
 Run with `cmdban`. The config is created on first launch.
@@ -75,7 +75,7 @@ See [configuration](docs/configuration.md) for boards, columns and other options
 ## Development
 
 ```bash
-make test    # all tests, verbose
+make test    # all tests with -race and coverage
 make lint    # golangci-lint
 make tidy
 ```

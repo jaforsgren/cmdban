@@ -12,7 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/sahilm/fuzzy"
 
-	"cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/azuredevops"
 )
 
 type wikiPickerKind int

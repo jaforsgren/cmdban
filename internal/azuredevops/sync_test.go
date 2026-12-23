@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"cmdban/internal/config"
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 func TestPushStateChangeRejectsTaskWithoutADOItemID(t *testing.T) {

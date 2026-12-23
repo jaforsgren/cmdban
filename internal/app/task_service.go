@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 // ErrSeparatorsUnsupported is returned for boards whose tasks live in a

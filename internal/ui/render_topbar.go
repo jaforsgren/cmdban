@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/config"
 )
 
 const (

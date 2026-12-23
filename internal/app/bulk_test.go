@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const bulkTargetLane = task.Status("done")
