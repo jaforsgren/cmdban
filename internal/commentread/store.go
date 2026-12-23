@@ -3,24 +3,18 @@ package commentread
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/appdir"
 )
 
 const (
-	storeFileName  = ".cmdban-comment-reads.yaml"
 	storeFilePerms = 0600
 )
 
 func DefaultStorePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return storeFileName
-	}
-	return filepath.Join(home, storeFileName)
+	return appdir.Path(appdir.CommentReadsFile)
 }
 
 func New(path string) *Store {
@@ -51,7 +45,7 @@ func (s *Store) Save() error {
 	if err != nil {
 		return fmt.Errorf("encoding comment read state: %w", err)
 	}
-	return fsutil.WriteFileAtomic(s.filePath, data, storeFilePerms)
+	return appdir.WriteFile(s.filePath, data, storeFilePerms)
 }
 
 // Observe records a synced work item's comment count. An item seen for the

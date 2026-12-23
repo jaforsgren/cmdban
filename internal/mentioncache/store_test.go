@@ -1,6 +1,7 @@
 package mentioncache
 
 import (
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -16,7 +17,7 @@ var (
 )
 
 func TestFreshReturnsUsersWithinTTL(t *testing.T) {
-	store := New(filepath.Join(t.TempDir(), storeFileName))
+	store := New(filepath.Join(t.TempDir(), appdir.MentionUsersFile))
 	store.Put(testOrg, testUsers, testNow)
 
 	if users, ok := store.Fresh(testOrg, testNow.Add(TTL)); !ok || !reflect.DeepEqual(users, testUsers) {
@@ -31,7 +32,7 @@ func TestFreshReturnsUsersWithinTTL(t *testing.T) {
 }
 
 func TestSaveAndLoadRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), storeFileName)
+	path := filepath.Join(t.TempDir(), appdir.MentionUsersFile)
 	store := New(path)
 	store.Put(testOrg, testUsers, testNow)
 	if err := store.Save(); err != nil {
@@ -58,7 +59,7 @@ func TestLoadMissingFileYieldsEmptyStore(t *testing.T) {
 }
 
 func TestUsersIgnoresTTL(t *testing.T) {
-	store := New(filepath.Join(t.TempDir(), storeFileName))
+	store := New(filepath.Join(t.TempDir(), appdir.MentionUsersFile))
 	store.Put(testOrg, testUsers, testNow.Add(-2*TTL))
 
 	if users := store.Users(testOrg); !reflect.DeepEqual(users, testUsers) {

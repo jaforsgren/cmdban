@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -42,7 +43,7 @@ func TestLoadDefaultConfig(t *testing.T) {
 
 func TestLoadExistingConfigWithoutIgnoreFilesDefaultsToClaudeMd(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	content := `current_board: myboard
 boards:
@@ -70,7 +71,7 @@ boards:
 
 func TestLoadExistingConfigRespectsExplicitEmptyIgnoreFiles(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	content := `current_board: myboard
 boards:
@@ -99,7 +100,7 @@ ignore_files: []
 
 func TestSaveAndLoadConfig(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	cfg := &Config{
 		CurrentBoard: "test",
@@ -132,7 +133,7 @@ func TestSaveAndLoadConfig(t *testing.T) {
 
 func TestLoadExistingConfig(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	content := `current_board: myboard
 boards:
@@ -199,8 +200,8 @@ func TestDefaultConfigPath(t *testing.T) {
 		t.Error("DefaultConfigPath should not be empty")
 	}
 
-	if !strings.HasSuffix(path, ConfigFileName) {
-		t.Errorf("DefaultConfigPath should end with %s", ConfigFileName)
+	if !strings.HasSuffix(path, appdir.ConfigFile) {
+		t.Errorf("DefaultConfigPath should end with %s", appdir.ConfigFile)
 	}
 }
 
@@ -244,7 +245,7 @@ func TestHiddenColumns(t *testing.T) {
 
 func TestSaveAndLoadHiddenColumns(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	cfg := &Config{
 		CurrentBoard: "default",
@@ -375,7 +376,7 @@ hidden_columns: backlog, done
 		t.Error("today should not be hidden after migration")
 	}
 
-	newConfigPath := filepath.Join(tmpDir, ConfigFileName)
+	newConfigPath := configPathIn(t, tmpDir)
 	if _, err := os.Stat(newConfigPath); os.IsNotExist(err) {
 		t.Error("New YAML config should have been created")
 	}
@@ -406,7 +407,7 @@ func TestActiveBoard(t *testing.T) {
 
 func TestMultipleBoards(t *testing.T) {
 	tmpDir := t.TempDir()
-	configPath := filepath.Join(tmpDir, ConfigFileName)
+	configPath := configPathIn(t, tmpDir)
 
 	cfg := &Config{
 		CurrentBoard: "work",
@@ -859,9 +860,8 @@ func TestToggleWikiFavoriteAtRejectsAMissingWiki(t *testing.T) {
 }
 
 func TestLoadExistingConfigWithoutCardColorsUsesDefaults(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
 	content := "current_board: myboard\nboards:\n  - name: myboard\n    directory: /my/tasks\n"
-	if err := os.WriteFile(DefaultConfigPath(), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(configPathIn(t, t.TempDir()), []byte(content), 0644); err != nil {
 		t.Fatalf("Failed to create config file: %v", err)
 	}
 
@@ -893,5 +893,52 @@ func TestCardColorByName(t *testing.T) {
 	}
 	if _, ok := cfg.CardColorByName("removed"); ok {
 		t.Error("CardColorByName should not find a name missing from the config")
+	}
+}
+
+// configPathIn points the config directory at dir/.cmdban and returns the config file path there.
+func configPathIn(t *testing.T, dir string) string {
+	t.Helper()
+	configDir := filepath.Join(dir, ".cmdban")
+	if err := os.MkdirAll(configDir, appdir.DirPerms); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(appdir.EnvConfigDir, configDir)
+	return filepath.Join(configDir, appdir.ConfigFile)
+}
+
+// TestMain keeps a CMDBAN_CONFIG_DIR from the developer's shell away from the tests, which pick
+// their own directories.
+func TestMain(m *testing.M) {
+	os.Unsetenv(appdir.EnvConfigDir)
+	os.Exit(m.Run())
+}
+
+func TestSaveThroughASymlinkUpdatesTheTargetAndKeepsTheLink(t *testing.T) {
+	path := configPathIn(t, t.TempDir())
+	target := filepath.Join(t.TempDir(), "dotfiles-config.yaml")
+	if err := os.WriteFile(target, []byte("current_board: old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.CurrentBoard = "renamed"
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("config is no longer a symlink (%v, %v)", info, err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || !strings.Contains(string(data), "current_board: renamed") {
+		t.Fatalf("target = %q (%v), want the saved config", data, err)
 	}
 }

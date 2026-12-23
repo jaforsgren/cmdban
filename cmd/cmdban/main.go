@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"github.com/jaforsgren/cmdban/internal/applog"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/ui"
@@ -36,6 +37,9 @@ func run(logPath string) error {
 	}
 	defer logs.Close()
 	logs.Log("cmdban %s starting", version.Version)
+	if err := appdir.MigrateLegacyFiles(logs); err != nil {
+		logs.LogError("Migrate config files", appdir.Dir(), err)
+	}
 
 	cfg, err := config.Load()
 	if err != nil {

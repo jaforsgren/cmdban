@@ -3,17 +3,15 @@ package mentioncache
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
-	"github.com/jaforsgren/cmdban/internal/fsutil"
 )
 
 const (
-	storeFileName  = ".cmdban-mention-users.yaml"
 	storeFilePerms = 0600
 	// TTL is how long an organization's users are trusted before being
 	// fetched again, so people joining it show up within a day.
@@ -21,11 +19,7 @@ const (
 )
 
 func DefaultStorePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return storeFileName
-	}
-	return filepath.Join(home, storeFileName)
+	return appdir.Path(appdir.MentionUsersFile)
 }
 
 func New(path string) *Store {
@@ -56,7 +50,7 @@ func (s *Store) Save() error {
 	if err != nil {
 		return fmt.Errorf("encoding mention users: %w", err)
 	}
-	return fsutil.WriteFileAtomic(s.filePath, data, storeFilePerms)
+	return appdir.WriteFile(s.filePath, data, storeFilePerms)
 }
 
 // Fresh returns the organization's cached users unless they are older than

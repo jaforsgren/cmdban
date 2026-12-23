@@ -52,7 +52,7 @@ Press `a` to add an entry:
 - **Name** — a short alias you choose, e.g. `myorg`. This is what your board config references, not the token itself.
 - **Token** — paste the PAT (input is masked)
 
-PATs are stored in `~/.cmdban-pats.yaml` with `0600` permissions. They are never written to the main config file.
+PATs are stored in `~/.cmdban/pats.yaml` with `0600` permissions. They are never written to the main config file.
 
 PAT manager keys:
 
@@ -98,13 +98,13 @@ After the team is chosen, cmdban reads the Kanban board named in the pasted URL 
 
 A default name is suggested based on the project name (e.g. `platform-sprint`). Edit it or accept as-is.
 
-On confirm, the board is written to `~/.cmdban.yaml` and activated immediately.
+On confirm, the board is written to `~/.cmdban/config.yaml` and activated immediately.
 
 ---
 
 ## Manual config
 
-You can also add ADO boards directly in `~/.cmdban.yaml`. Open it with `:config`.
+You can also add ADO boards directly in `~/.cmdban/config.yaml`. Open it with `:config`.
 
 ```yaml
 boards:

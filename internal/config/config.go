@@ -7,12 +7,14 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/jaforsgren/cmdban/internal/appdir"
 )
 
 const (
-	ConfigFileName       = ".cmdban.yaml"
 	LegacyConfigFileName = ".kanban-config.md"
 	DefaultTaskDir       = "tasks"
+	configFilePerms      = 0o644
 )
 
 var DefaultColumns = []string{"today", "tomorrow", "backlog", "done"}
@@ -33,11 +35,7 @@ var DefaultCardColors = []CardColor{
 }
 
 func DefaultConfigPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ConfigFileName
-	}
-	return filepath.Join(home, ConfigFileName)
+	return appdir.Path(appdir.ConfigFile)
 }
 
 func legacyConfigPath() string {
@@ -183,7 +181,7 @@ func (c *Config) Save() error {
 		return err
 	}
 
-	return os.WriteFile(c.configPath, data, 0644)
+	return appdir.WriteFile(c.configPath, data, configFilePerms)
 }
 
 func (c *Config) EnsureTaskDirectory() error {

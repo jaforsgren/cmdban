@@ -1,6 +1,7 @@
 package commentread
 
 import (
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,7 +75,7 @@ func TestWorkItemsAreScopedByOrg(t *testing.T) {
 }
 
 func TestSaveAndLoadRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), storeFileName)
+	path := filepath.Join(t.TempDir(), appdir.CommentReadsFile)
 	s := New(path)
 	s.Observe(testOrg, 1, 2)
 	if err := s.Save(); err != nil {
@@ -91,7 +92,7 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 }
 
 func TestLoadMissingFileReturnsEmptyStore(t *testing.T) {
-	s, err := Load(filepath.Join(t.TempDir(), storeFileName))
+	s, err := Load(filepath.Join(t.TempDir(), appdir.CommentReadsFile))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -101,7 +102,7 @@ func TestLoadMissingFileReturnsEmptyStore(t *testing.T) {
 }
 
 func TestLoadCorruptFileReturnsError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), storeFileName)
+	path := filepath.Join(t.TempDir(), appdir.CommentReadsFile)
 	if err := os.WriteFile(path, []byte("seen: [not a map"), 0600); err != nil {
 		t.Fatal(err)
 	}

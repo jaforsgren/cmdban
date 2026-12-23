@@ -1,20 +1,19 @@
 package pat
 
 import (
+	"fmt"
 	"os"
-	"path/filepath"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/jaforsgren/cmdban/internal/appdir"
 )
 
-const storeFileName = ".cmdban-pats.yaml"
+// StoreFilePerms keeps the tokens readable by the owner only.
+const StoreFilePerms = 0o600
 
 func DefaultStorePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return storeFileName
-	}
-	return filepath.Join(home, storeFileName)
+	return appdir.Path(appdir.PATsFile)
 }
 
 func Load() (*Store, error) {
@@ -36,12 +35,20 @@ func Load() (*Store, error) {
 	return store, nil
 }
 
+// Save writes the tokens and forces StoreFilePerms on the file, or on the file a symlinked
+// store points to, even when it was created more permissive.
 func (s *Store) Save() error {
 	data, err := yaml.Marshal(s)
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding PATs: %w", err)
 	}
-	return os.WriteFile(s.filePath, data, 0600)
+	if err := appdir.WriteFile(s.filePath, data, StoreFilePerms); err != nil {
+		return fmt.Errorf("writing PATs %s: %w", s.filePath, err)
+	}
+	if err := os.Chmod(s.filePath, StoreFilePerms); err != nil {
+		return fmt.Errorf("restricting PATs %s: %w", s.filePath, err)
+	}
+	return nil
 }
 
 func (s *Store) Get(name string) (string, bool) {

@@ -68,7 +68,7 @@ See [all commands and shortcuts](docs/commands-and-keys.md).
 
 ## Configuration
 
-Configuration is stored in `~/.cmdban.yaml`. Use `:config` to edit it in `$EDITOR` (`nvim` by default).
+Configuration is stored in `~/.cmdban/config.yaml`. Use `:config` to edit it in `$EDITOR` (`nvim` by default).
 
 See [configuration](docs/configuration.md) for boards, columns and other options, and [Azure DevOps](docs/azure-devops.md) for connecting a sprint board.
 

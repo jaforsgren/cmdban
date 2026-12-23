@@ -3248,7 +3248,7 @@ const (
 func (m Model) renderBoardSelector() string {
 	boards := m.config.Boards
 	if len(boards) == 0 {
-		return DialogStyle.Render("No boards configured.\nAdd boards to ~/.cmdban.yaml")
+		return DialogStyle.Render("No boards configured.\nAdd boards to " + m.config.ConfigPath())
 	}
 
 	var rows []string

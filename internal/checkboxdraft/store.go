@@ -3,26 +3,20 @@ package checkboxdraft
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const (
-	storeFileName  = ".cmdban-checkbox-drafts.yaml"
 	storeFilePerms = 0600
 )
 
 func DefaultStorePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return storeFileName
-	}
-	return filepath.Join(home, storeFileName)
+	return appdir.Path(appdir.CheckboxDraftsFile)
 }
 
 func New(path string) *Store {
@@ -53,7 +47,7 @@ func (s *Store) Save() error {
 	if err != nil {
 		return fmt.Errorf("encoding checkbox drafts: %w", err)
 	}
-	return fsutil.WriteFileAtomic(s.filePath, data, storeFilePerms)
+	return appdir.WriteFile(s.filePath, data, storeFilePerms)
 }
 
 func (s *Store) Changes(org string, workItemID int) []task.CheckboxChange {
