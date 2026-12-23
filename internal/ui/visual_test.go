@@ -88,8 +88,7 @@ func TestVisualMoveAppliesAndUndoesAsOneStep(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected a bulk command")
 	}
-	updated, _ := m.Update(cmd())
-	m = updated.(Model)
+	m = runCmd(t, m, cmd)
 
 	if m.mode != ModeNormal || m.visual.active {
 		t.Errorf("mode = %v, visual = %v", m.mode, m.visual.active)

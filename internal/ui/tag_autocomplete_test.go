@@ -168,7 +168,7 @@ func TestAddTagToTaskRejectsTagDifferingOnlyInCase(t *testing.T) {
 
 	got, cmd := m.addTagToTask("API")
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatal("cmd = non-nil, want no ADO write for a tag the card already has")
 	}
 	if got.(Model).message != "Tag already exists" {

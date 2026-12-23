@@ -91,7 +91,7 @@ func TestMarkdownKeyOnLocalTaskShowsMessage(t *testing.T) {
 
 	got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
 
-	if cmd != nil || got.(Model).message == "" {
+	if !isStatusOnly(cmd) || got.(Model).message == "" {
 		t.Fatalf("cmd = %v, message = %q; want nothing started and an explanation", cmd, got.(Model).message)
 	}
 }

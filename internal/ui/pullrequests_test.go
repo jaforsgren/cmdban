@@ -186,7 +186,7 @@ func TestYROnLocalTaskShowsMessage(t *testing.T) {
 	m = pressKey(t, m, "y")
 	got, cmd := m.Update(keyMsgFor("r"))
 
-	if cmd != nil || got.(Model).message != "Only Azure DevOps work items have linked PRs" {
+	if !isStatusOnly(cmd) || got.(Model).message != "Only Azure DevOps work items have linked PRs" {
 		t.Fatalf("cmd = %v, message = %q; want no fetch and an explanation", cmd, got.(Model).message)
 	}
 }

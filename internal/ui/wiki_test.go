@@ -245,7 +245,7 @@ func TestEscapeFromTheAddWikiPromptReturnsToWikiMode(t *testing.T) {
 func TestAddWikiRejectsANonWikiURL(t *testing.T) {
 	m := wikiTestModel(t, wikiTestConfig())
 	got, cmd := m.addWiki("https://dev.azure.com/org/proj/_boards/board/t/team")
-	if cmd != nil || !strings.Contains(got.(Model).message, "Invalid wiki URL") {
+	if !isStatusOnly(cmd) || !strings.Contains(got.(Model).message, "Invalid wiki URL") {
 		t.Fatalf("message = %q, want the URL rejected", got.(Model).message)
 	}
 }

@@ -26,8 +26,8 @@ var (
 func (m Model) createSeparator() (tea.Model, tea.Cmd) {
 	m.gPressed = false
 	if m.config.IsADOBoard() {
-		m.message = "Separators are not supported for Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Separators are not supported for Azure DevOps boards")
+		return m, statusCmd
 	}
 	lane := m.newTaskLane()
 	service := m.taskService()

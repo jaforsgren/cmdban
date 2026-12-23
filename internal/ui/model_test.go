@@ -98,7 +98,7 @@ func TestOpenCommentsLocalBoardShowsMessage(t *testing.T) {
 	if updated.mode == ModeComments {
 		t.Fatalf("mode = ModeComments, want unchanged for a local board")
 	}
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatalf("cmd = %v, want nil for a local board", cmd)
 	}
 	if updated.message == "" {
@@ -195,7 +195,7 @@ func TestHandleADOEditorFinishedEmptyTitleDiscardsEdit(t *testing.T) {
 	got, cmd := m.handleADOEditorFinished(adoEditorFinishedMsg{tempPath: tmp.Name(), task: orig})
 	updated := got.(Model)
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatalf("cmd = %v, want nil for an empty title", cmd)
 	}
 	if updated.message == "" {
@@ -350,7 +350,7 @@ func TestStartMoveBoardNoTaskSelectedShowsMessage(t *testing.T) {
 	if updated.message == "" {
 		t.Fatalf("message = %q, want an explanation", updated.message)
 	}
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatalf("cmd = %v, want nil", cmd)
 	}
 }
@@ -473,7 +473,7 @@ func TestMoveTaskToADOBoardIsUnsupported(t *testing.T) {
 	got, cmd := m.moveTaskToBoard(adoTarget)
 	updated := got.(Model)
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatalf("cmd = %v, want nil for an unsupported target", cmd)
 	}
 	if updated.message == "" {

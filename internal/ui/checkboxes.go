@@ -101,8 +101,8 @@ func (m Model) toggleCheckbox(number int) (tea.Model, tea.Cmd) {
 func (m Model) toggleADOCheckbox(t *task.Task, number int) (tea.Model, tea.Cmd) {
 	boxes := t.Checkboxes()
 	if number > len(boxes) {
-		m.message = fmt.Sprintf("Card has no checkbox %d (it has %d)", number, len(boxes))
-		return m, nil
+		statusCmd := m.setStatus(fmt.Sprintf("Card has no checkbox %d (it has %d)", number, len(boxes)))
+		return m, statusCmd
 	}
 	box := boxes[number-1]
 	checked := !box.Checked
@@ -110,12 +110,12 @@ func (m Model) toggleADOCheckbox(t *task.Task, number int) (tea.Model, tea.Cmd) 
 	org := m.adoOrg()
 	m.checkboxDrafts.Toggle(org, t.ADOItemID, task.CheckboxChange{Number: number, Label: box.Label, Checked: checked})
 	if err := m.checkboxDrafts.Save(); err != nil {
-		cmd := m.setError("Checkbox changed but not stored", err)
-		return m, cmd
+		statusCmd := m.setError("Checkbox changed but not stored", err)
+		return m, statusCmd
 	}
-	m.message = fmt.Sprintf("%d unsaved checkbox change(s) on #%d (%s saves to ADO, %s discards)",
-		m.unsavedCheckboxCount(t), t.ADOItemID, checkboxSaveKey, checkboxUndoChord)
-	return m, nil
+	statusCmd := m.setStatus(fmt.Sprintf("%d unsaved checkbox change(s) on #%d (%s saves to ADO, %s discards)",
+		m.unsavedCheckboxCount(t), t.ADOItemID, checkboxSaveKey, checkboxUndoChord))
+	return m, statusCmd
 }
 
 func (m Model) saveCheckboxDraft() (tea.Model, tea.Cmd) {
@@ -126,25 +126,25 @@ func (m Model) saveCheckboxDraft() (tea.Model, tea.Cmd) {
 	org := m.adoOrg()
 	changes := m.checkboxDrafts.Changes(org, t.ADOItemID)
 	if len(changes) == 0 {
-		m.message = "No unsaved checkbox changes on this card"
-		return m, nil
+		statusCmd := m.setStatus("No unsaved checkbox changes on this card")
+		return m, statusCmd
 	}
 	provider := m.adoProvider()
 	workItemID := t.ADOItemID
-	m.message = fmt.Sprintf("Saving checkboxes on #%d...", workItemID)
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Saving checkboxes on #%d...", workItemID))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		if err := provider.SaveCheckboxChanges(workItemID, changes); err != nil {
 			return errMsg{err}
 		}
 		return checkboxesSavedMsg{org: org, workItemID: workItemID, changes: changes}
-	}
+	})
 }
 
 func (m Model) handleCheckboxesSaved(msg checkboxesSavedMsg) (tea.Model, tea.Cmd) {
 	m.checkboxDrafts.Remove(msg.org, msg.workItemID, msg.changes)
 	m.saveCheckboxDrafts()
-	m.message = fmt.Sprintf("Saved checkboxes on #%d", msg.workItemID)
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(fmt.Sprintf("Saved checkboxes on #%d", msg.workItemID))
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) discardCheckboxDraft() (tea.Model, tea.Cmd) {
@@ -154,13 +154,13 @@ func (m Model) discardCheckboxDraft() (tea.Model, tea.Cmd) {
 	}
 	org := m.adoOrg()
 	if len(m.checkboxDrafts.Changes(org, t.ADOItemID)) == 0 {
-		m.message = "No unsaved checkbox changes on this card"
-		return m, nil
+		statusCmd := m.setStatus("No unsaved checkbox changes on this card")
+		return m, statusCmd
 	}
 	m.checkboxDrafts.Replace(org, t.ADOItemID, nil)
 	m.saveCheckboxDrafts()
-	m.message = fmt.Sprintf("Discarded checkbox changes on #%d", t.ADOItemID)
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(fmt.Sprintf("Discarded checkbox changes on #%d", t.ADOItemID))
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 // applyCheckboxDrafts re-applies unsaved toggles to freshly synced tasks.

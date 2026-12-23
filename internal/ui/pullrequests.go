@@ -84,25 +84,25 @@ func (m Model) handleLinkedPRsLoaded(msg linkedPRsLoadedMsg) (tea.Model, tea.Cmd
 func (m Model) copyLinkedPRLinks() (tea.Model, tea.Cmd) {
 	t := m.selectedTask()
 	if t == nil || t.ADOItemID == 0 {
-		m.message = "Only Azure DevOps work items have linked PRs"
-		return m, nil
+		statusCmd := m.setStatus("Only Azure DevOps work items have linked PRs")
+		return m, statusCmd
 	}
 	workItemID, cardTitle := t.ADOItemID, t.Title
 	provider := m.adoProvider()
-	m.message = "Fetching linked PRs..."
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus("Fetching linked PRs...")
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		links, err := provider.FetchLinkedPullRequestLinks(workItemID)
 		if err != nil {
 			return errMsg{err}
 		}
 		return prLinksLoadedMsg{cardTitle: cardTitle, links: links}
-	}
+	})
 }
 
 func (m Model) handlePRLinksLoaded(msg prLinksLoadedMsg) (tea.Model, tea.Cmd) {
 	if len(msg.links) == 0 {
-		m.message = "No PRs linked to this work item"
-		return m, nil
+		statusCmd := m.setStatus("No PRs linked to this work item")
+		return m, statusCmd
 	}
 	return m.copyToClipboard(formatPRLinks(msg.cardTitle, msg.links), fmt.Sprintf("Copied %d linked PRs", len(msg.links)))
 }
@@ -120,8 +120,8 @@ func formatPRLinks(cardTitle string, links []azuredevops.PullRequestLink) string
 func (m Model) openPRPicker() (tea.Model, tea.Cmd) {
 	t := m.selectedTask()
 	if t == nil || t.ADOItemID == 0 {
-		m.message = "PRs can only be linked to Azure DevOps work items"
-		return m, nil
+		statusCmd := m.setStatus("PRs can only be linked to Azure DevOps work items")
+		return m, statusCmd
 	}
 	workItemID := t.ADOItemID
 	m.prPicker = prPickerState{workItemID: workItemID, loading: true}
@@ -169,24 +169,25 @@ func (m Model) handlePRPickerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) linkPR(workItemID int, ref azuredevops.PullRequestRef) (tea.Model, tea.Cmd) {
-	m.message = fmt.Sprintf("Linking PR #%d...", ref.ID)
 	provider := m.adoProvider()
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Linking PR #%d...", ref.ID))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		if err := provider.LinkPullRequest(workItemID, ref); err != nil {
 			return errMsg{err}
 		}
 		return prLinkedMsg{workItemID: workItemID, prID: ref.ID}
-	}
+	})
 }
 
 // handlePRLinked refreshes the side pane's PR section when it is showing the
 // work item the PR was linked to.
 func (m Model) handlePRLinked(msg prLinkedMsg) (tea.Model, tea.Cmd) {
-	m.message = fmt.Sprintf("Linked PR #%d", msg.prID)
+	statusCmd := m.setStatus(fmt.Sprintf("Linked PR #%d", msg.prID))
 	if !m.viewCommentsPane || msg.workItemID != m.linkedPRsWorkItemID {
-		return m, nil
+		return m, statusCmd
 	}
-	return m.startLoadingLinkedPRs(msg.workItemID)
+	updated, cmd := m.startLoadingLinkedPRs(msg.workItemID)
+	return updated, tea.Batch(statusCmd, cmd)
 }
 
 func (m Model) renderPRPicker() string {

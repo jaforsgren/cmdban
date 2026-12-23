@@ -73,8 +73,8 @@ func (m Model) handleWikiLeader(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 			return m, nil, false
 		}
 		m.wiki.leader = wikiLeaderKey
-		m.message = wikiLeaderHint
-		return m, nil, true
+		statusCmd := m.setStatus(wikiLeaderHint)
+		return m, statusCmd, true
 	}
 
 	sequence := m.wiki.leader + msg.String()
@@ -87,8 +87,8 @@ func (m Model) handleWikiLeader(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	for known := range wikiLeaderSequences {
 		if strings.HasPrefix(known, sequence) {
 			m.wiki.leader = sequence
-			m.message = wikiLeaderGrepHint
-			break
+			statusCmd := m.setStatus(wikiLeaderGrepHint)
+			return m, statusCmd, true
 		}
 	}
 	return m, nil, true

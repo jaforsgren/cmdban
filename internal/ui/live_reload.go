@@ -18,12 +18,12 @@ func (m Model) toggleLiveReload() (tea.Model, tea.Cmd) {
 	m.liveReload = !m.liveReload
 	m.liveReloadGeneration++
 	if !m.liveReload {
-		m.message = "Live reload off"
-		return m, nil
+		statusCmd := m.setStatus("Live reload off")
+		return m, statusCmd
 	}
 	interval := m.config.LiveReloadInterval()
-	m.message = fmt.Sprintf("Live reload on — syncing every %s", interval)
-	return m, m.scheduleLiveReload()
+	statusCmd := m.setStatus(fmt.Sprintf("Live reload on — syncing every %s", interval))
+	return m, tea.Batch(statusCmd, m.scheduleLiveReload())
 }
 
 func (m Model) scheduleLiveReload() tea.Cmd {

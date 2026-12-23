@@ -68,8 +68,8 @@ type adoBoardLayoutFetchedMsg struct {
 
 func (m Model) startADOSetup() (tea.Model, tea.Cmd) {
 	if len(m.patStore.PATs) == 0 {
-		m.message = "No PATs stored. Run :pats to add one first."
-		return m, nil
+		statusCmd := m.setStatus("No PATs stored. Run :pats to add one first.")
+		return m, statusCmd
 	}
 	m.adoSetup = adoSetupState{step: adoSetupStepSelectPAT}
 	m.mode = ModeInput
@@ -86,8 +86,8 @@ func (m Model) startADOSetup() (tea.Model, tea.Cmd) {
 // PAT step with every list preselected to the board's current settings.
 func (m Model) editADOBoard(board config.Board, edit boardEdit) (tea.Model, tea.Cmd) {
 	if len(m.patStore.PATs) == 0 {
-		m.message = "No PATs stored. Run :pats to add one first."
-		return m, nil
+		statusCmd := m.setStatus("No PATs stored. Run :pats to add one first.")
+		return m, statusCmd
 	}
 	m.adoSetup = adoSetupStateFor(board, m.patStore.Names())
 	m.adoSetup.editing = &edit
@@ -392,13 +392,13 @@ func (m Model) saveADOBoard(boardName string) (tea.Model, tea.Cmd) {
 	board := adoBoardFromSetup(setup, boardName, existing)
 	if err := m.storeADOBoard(board); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error saving board", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving board", err)
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	return m.switchBoard(boardName)
 }
@@ -650,16 +650,16 @@ func (m Model) handleADOOrgsDiscoveryFailed(err error) (tea.Model, tea.Cmd) {
 // An explicit boardLevel (e.g. "Stories") switches which team board is used.
 func (m Model) refreshADOBoardLayout(boardLevel string) (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() {
-		m.message = "Not an Azure DevOps board"
-		return m, nil
+		statusCmd := m.setStatus("Not an Azure DevOps board")
+		return m, statusCmd
 	}
 	board := m.config.ActiveBoard()
 	adoCfg := board.AzureDevOps
 	if boardLevel == "" {
 		boardLevel = adoCfg.BoardLevel
 	}
-	m.message = "Fetching board columns..."
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus("Fetching board columns...")
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		token, ok := m.patStore.Get(adoCfg.PAT)
 		if !ok {
 			return errMsg{fmt.Errorf("PAT %q not found — run :pats to add it", adoCfg.PAT)}
@@ -669,24 +669,26 @@ func (m Model) refreshADOBoardLayout(boardLevel string) (tea.Model, tea.Cmd) {
 			return errMsg{err}
 		}
 		return adoBoardLayoutFetchedMsg{boardName: board.Name, detail: detail}
-	}
+	})
 }
 
 const columnSyncFailedOp = "Column sync failed"
 
 func (m Model) handleADOBoardLayoutFetched(msg adoBoardLayoutFetchedMsg) (tea.Model, tea.Cmd) {
 	if len(msg.detail.Columns) == 0 {
-		return m, m.setError(columnSyncFailedOp, fmt.Errorf("ADO board %q has no columns", msg.detail.Name))
+		statusCmd := m.setError(columnSyncFailedOp, fmt.Errorf("ADO board %q has no columns", msg.detail.Name))
+		return m, statusCmd
 	}
 	board := m.config.BoardByName(msg.boardName)
 	if board == nil || board.AzureDevOps == nil {
-		return m, m.setError(columnSyncFailedOp, fmt.Errorf("board %q no longer exists", msg.boardName))
+		statusCmd := m.setError(columnSyncFailedOp, fmt.Errorf("board %q no longer exists", msg.boardName))
+		return m, statusCmd
 	}
 	azuredevops.ApplyBoardLayout(board, msg.detail)
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
-	m.message = fmt.Sprintf("Columns synced from ADO board %q", msg.detail.Name)
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(fmt.Sprintf("Columns synced from ADO board %q", msg.detail.Name))
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }

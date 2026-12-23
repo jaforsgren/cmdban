@@ -87,13 +87,13 @@ func (m Model) workItemTypeCount(workItemType string) int {
 
 func (m Model) selectTypeFilter(digit string) (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() {
-		m.message = "Type filter only applies to Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Type filter only applies to Azure DevOps boards")
+		return m, statusCmd
 	}
 	index, err := strconv.Atoi(digit)
 	if err != nil {
-		m.message = fmt.Sprintf("Invalid type filter key %q", digit)
-		return m, nil
+		statusCmd := m.setStatus(fmt.Sprintf("Invalid type filter key %q", digit))
+		return m, statusCmd
 	}
 	types := m.workItemTypes()
 	switch {
@@ -106,8 +106,8 @@ func (m Model) selectTypeFilter(digit string) (tea.Model, tea.Cmd) {
 	case index == typeFilterKeyUnreadComments:
 		m.typeFilter = typeFilter{kind: typeFilterUnreadComments}
 	case index > len(types):
-		m.message = fmt.Sprintf("No work item type on key %d", index)
-		return m, nil
+		statusCmd := m.setStatus(fmt.Sprintf("No work item type on key %d", index))
+		return m, statusCmd
 	default:
 		m.typeFilter = typeFilter{kind: typeFilterSingle, workItemType: types[index-1]}
 	}
@@ -155,20 +155,21 @@ func (m Model) hasActiveFilter() bool {
 // assigned-to-me board, then re-syncs.
 func (m Model) toggleUnassigned() (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() || !m.config.ActiveBoard().AzureDevOps.AssignedToMe {
-		m.message = "Unassigned toggle only applies to assigned-to-me ADO boards"
-		return m, nil
+		statusCmd := m.setStatus("Unassigned toggle only applies to assigned-to-me ADO boards")
+		return m, statusCmd
 	}
 	adoCfg := m.config.ActiveBoard().AzureDevOps
 	adoCfg.IncludeUnassigned = !adoCfg.IncludeUnassigned
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
-	m.message = "Hiding unassigned cards — syncing..."
+	status := "Hiding unassigned cards — syncing..."
 	if adoCfg.IncludeUnassigned {
-		m.message = "Showing unassigned cards — syncing..."
+		status = "Showing unassigned cards — syncing..."
 	}
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(status)
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 // toggleLaneMode switches a board-column ADO board between Kanban column
@@ -176,21 +177,21 @@ func (m Model) toggleUnassigned() (tea.Model, tea.Cmd) {
 // lanes.
 func (m Model) toggleLaneMode() (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() || !m.config.ActiveBoard().AzureDevOps.UsesBoardColumns() {
-		m.message = "Lane toggle needs an ADO board with board columns — run :adocolumns"
-		return m, nil
+		statusCmd := m.setStatus("Lane toggle needs an ADO board with board columns — run :adocolumns")
+		return m, statusCmd
 	}
 	adoCfg := m.config.ActiveBoard().AzureDevOps
 	adoCfg.ToggleLaneMode()
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0
 	m.activeTask = 0
 	m.minimizedLanes = make(map[task.Status]bool)
-	m.message = "Lanes: " + laneModeLabel(adoCfg.ShowsStateLanes()) + " — syncing..."
-	return m, m.loadTasks()
+	statusCmd := m.setStatus("Lanes: " + laneModeLabel(adoCfg.ShowsStateLanes()) + " — syncing...")
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func laneModeLabel(stateLanes bool) string {

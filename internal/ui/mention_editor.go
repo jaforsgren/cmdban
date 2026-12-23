@@ -58,11 +58,11 @@ func (m Model) loadMentionUsers(workItemID int) (tea.Model, tea.Cmd) {
 		return m.launchCommentEditor(workItemID, users)
 	}
 
-	m.message = "Loading people to mention..."
 	provider := m.adoProvider()
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus("Loading people to mention...")
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		return fetchMentionUsers(provider, workItemID, org)
-	}
+	})
 }
 
 // fetchMentionUsers lists the organization's users, falling back to the

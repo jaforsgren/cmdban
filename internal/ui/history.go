@@ -48,18 +48,18 @@ func (m Model) applyHistory(verb string, apply func() (string, error)) (tea.Mode
 func (m Model) handleHistoryApplied(msg historyAppliedMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case errors.Is(msg.err, app.ErrNothingToUndo):
-		m.message = nothingToUndoMessage
-		return m, nil
+		statusCmd := m.setStatus(nothingToUndoMessage)
+		return m, statusCmd
 	case errors.Is(msg.err, app.ErrNothingToRedo):
-		m.message = nothingToRedoMessage
-		return m, nil
+		statusCmd := m.setStatus(nothingToRedoMessage)
+		return m, statusCmd
 	case msg.err != nil:
 		statusCmd := m.setError(fmt.Sprintf("%s failed for %s", msg.verb, msg.label), msg.err)
 		return m, tea.Batch(statusCmd, m.loadTasks())
 	default:
-		m.message = fmt.Sprintf("%s: %s", msg.verb, msg.label)
+		statusCmd := m.setStatus(fmt.Sprintf("%s: %s", msg.verb, msg.label))
+		return m, tea.Batch(statusCmd, m.loadTasks())
 	}
-	return m, m.loadTasks()
 }
 
 func (m Model) handleEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {

@@ -92,14 +92,14 @@ func (m Model) handleVisualMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.startBulkInput(inputActionBulkTag, "Tag...")
 	case visualPriorityKey:
 		if m.config.IsADOBoard() {
-			m.message = "Priority is not supported for Azure DevOps boards"
-			return m, nil
+			statusCmd := m.setStatus("Priority is not supported for Azure DevOps boards")
+			return m, statusCmd
 		}
 		return m.startBulkInput(inputActionBulkPriority, "Priority (0 clears)...")
 	case visualArchiveKey, visualDeleteKey:
 		if m.config.IsADOBoard() {
-			m.message = "Use Azure DevOps to delete work items"
-			return m, nil
+			statusCmd := m.setStatus("Use Azure DevOps to delete work items")
+			return m, statusCmd
 		}
 		m.pendingBulk = pendingBulk{action: inputActionBulkArchive, taskIDs: taskIDs(m.bulkTargets())}
 		m.inputAction = inputActionBulkArchive
@@ -213,14 +213,14 @@ func (m Model) applyBulk() (tea.Model, tea.Cmd) {
 	tasks := m.pendingBulkTasks()
 	m.exitVisualMode()
 	if len(tasks) == 0 {
-		m.message = "The selected tasks are no longer on the board"
-		return m, nil
+		statusCmd := m.setStatus("The selected tasks are no longer on the board")
+		return m, statusCmd
 	}
 
 	service := m.taskService()
 	summary := bulkSummary(pending, len(tasks))
-	m.message = "Applying: " + summary
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus("Applying: " + summary)
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		var err error
 		switch pending.action {
 		case inputActionBulkMove:
@@ -236,7 +236,7 @@ func (m Model) applyBulk() (tea.Model, tea.Cmd) {
 			err = service.Archive(tasks...)
 		}
 		return bulkAppliedMsg{summary: summary, err: err}
-	}
+	})
 }
 
 func bulkSummary(pending pendingBulk, count int) string {
@@ -258,8 +258,8 @@ func (m Model) handleBulkApplied(msg bulkAppliedMsg) (tea.Model, tea.Cmd) {
 		statusCmd := m.setError("Failed to "+msg.summary, msg.err)
 		return m, tea.Batch(statusCmd, m.loadTasks())
 	}
-	m.message = fmt.Sprintf("Done: %s (%s undoes)", msg.summary, undoKey)
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(fmt.Sprintf("Done: %s (%s undoes)", msg.summary, undoKey))
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) bulkConfirmPrompt() string {

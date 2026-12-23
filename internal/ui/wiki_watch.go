@@ -23,11 +23,11 @@ func (m Model) toggleWikiWatch() (tea.Model, tea.Cmd) {
 	m.wiki.watch = !m.wiki.watch
 	m.wiki.watchGeneration++
 	if !m.wiki.watch {
-		m.message = "Wiki watch off"
-		return m, nil
+		statusCmd := m.setStatus("Wiki watch off")
+		return m, statusCmd
 	}
-	m.message = fmt.Sprintf("Wiki watch on — refreshing every %s", m.config.LiveReloadInterval())
-	return m, m.scheduleWikiWatch()
+	statusCmd := m.setStatus(fmt.Sprintf("Wiki watch on — refreshing every %s", m.config.LiveReloadInterval()))
+	return m, tea.Batch(statusCmd, m.scheduleWikiWatch())
 }
 
 func (m Model) scheduleWikiWatch() tea.Cmd {

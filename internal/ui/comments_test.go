@@ -199,7 +199,7 @@ func TestCommentEditorFinishedWithEmptyFileDiscards(t *testing.T) {
 
 	got, cmd := m.Update(msg)
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatal("empty comment returned a command, want nothing posted")
 	}
 	if got.(Model).message == "" {
@@ -253,7 +253,7 @@ func TestCommentAddedForOtherWorkItemBumpsItsCount(t *testing.T) {
 	got, cmd := m.Update(commentAddedMsg{workItemID: 2})
 	m = got.(Model)
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatal("comment on a closed work item returned a command, want none")
 	}
 	if got := m.findTaskByADOItemID(2).ADOCommentCount; got != 1 {

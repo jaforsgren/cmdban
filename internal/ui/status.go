@@ -8,6 +8,9 @@ import (
 
 const statusClearDelay = 4 * time.Second
 
+// statusClearTick is swapped in tests so a status command resolves without waiting.
+var statusClearTick = tea.Tick
+
 // statusClearMsg clears the status message it was scheduled for; a newer message bumps
 // statusGeneration so an older tick leaves it alone.
 type statusClearMsg struct {
@@ -20,7 +23,7 @@ func (m *Model) setStatus(msg string) tea.Cmd {
 	m.message = msg
 	m.statusGeneration++
 	generation := m.statusGeneration
-	return tea.Tick(statusClearDelay, func(time.Time) tea.Msg {
+	return statusClearTick(statusClearDelay, func(time.Time) tea.Msg {
 		return statusClearMsg{generation: generation}
 	})
 }

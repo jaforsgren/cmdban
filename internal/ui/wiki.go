@@ -186,8 +186,8 @@ func (m Model) openWiki() (tea.Model, tea.Cmd) {
 // keeping which pages are expanded.
 func (m Model) syncWikis() (tea.Model, tea.Cmd) {
 	if len(m.config.Wikis) == 0 {
-		m.message = "No wikis yet — press a to add one"
-		return m, nil
+		statusCmd := m.setStatus("No wikis yet — press a to add one")
+		return m, statusCmd
 	}
 	clear(m.wiki.pages)
 	clear(m.wiki.pageErrors)
@@ -199,8 +199,8 @@ func (m Model) syncWikis() (tea.Model, tea.Cmd) {
 		m.wiki.trees[wikiID(w)] = tree
 		cmds[i] = m.fetchWikiTree(w, false)
 	}
-	m.message = "Syncing wikis..."
-	return m, tea.Batch(cmds...)
+	statusCmd := m.setStatus("Syncing wikis...")
+	return m, tea.Batch(statusCmd, tea.Batch(cmds...))
 }
 
 func (m Model) fetchWikiTree(w config.Wiki, background bool) tea.Cmd {
@@ -477,20 +477,20 @@ func (m Model) toggleWikiFavorite() (tea.Model, tea.Cmd) {
 	}
 	favorite, err := m.config.ToggleWikiFavoriteAt(row.wikiIndex, row.key.path)
 	if err != nil {
-		m.message = "Error updating favorites: " + err.Error()
-		return m, nil
+		statusCmd := m.setError("Error updating favorites", err)
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
 		m.config.ToggleWikiFavoriteAt(row.wikiIndex, row.key.path)
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
+	status := fmt.Sprintf("Removed %q from favorites", row.page.Title())
 	if favorite {
-		m.message = fmt.Sprintf("Added %q to favorites", row.page.Title())
-	} else {
-		m.message = fmt.Sprintf("Removed %q from favorites", row.page.Title())
+		status = fmt.Sprintf("Added %q to favorites", row.page.Title())
 	}
-	return m, nil
+	statusCmd := m.setStatus(status)
+	return m, statusCmd
 }
 
 func (m Model) startAddWiki() (tea.Model, tea.Cmd) {
@@ -504,13 +504,13 @@ func (m Model) addWiki(rawURL string) (tea.Model, tea.Cmd) {
 	m.mode = ModeWiki
 	location, err := azuredevops.ParseWikiURL(rawURL)
 	if err != nil {
-		m.message = "Invalid wiki URL: " + err.Error()
-		return m, nil
+		statusCmd := m.setStatus("Invalid wiki URL: " + err.Error())
+		return m, statusCmd
 	}
 	patName := m.config.PATForOrg(location.Org, m.patStore.Names())
 	if patName == "" {
-		m.message = errNoPAT.Error()
-		return m, nil
+		statusCmd := m.setStatus(errNoPAT.Error())
+		return m, statusCmd
 	}
 	w := config.Wiki{
 		Name:    location.Wiki,
@@ -520,8 +520,8 @@ func (m Model) addWiki(rawURL string) (tea.Model, tea.Cmd) {
 		PageID:  location.PageID,
 		PAT:     patName,
 	}
-	m.message = "Adding wiki..."
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus("Adding wiki...")
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		token, err := m.lookupPAT(w.PAT)
 		if err != nil {
 			return errMsg{err}
@@ -534,23 +534,24 @@ func (m Model) addWiki(rawURL string) (tea.Model, tea.Cmd) {
 			w.Name = root.Title()
 		}
 		return wikiAddedMsg{wiki: w, root: root}
-	}
+	})
 }
 
 func (m Model) handleWikiAdded(msg wikiAddedMsg) (tea.Model, tea.Cmd) {
 	if err := m.config.AddWiki(msg.wiki); err != nil {
-		m.message = err.Error()
-		return m, nil
+		statusCmd := m.setStatus(err.Error())
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	m.wiki.trees[wikiID(msg.wiki)] = wikiTree{root: &msg.root}
 	m.wiki.lastSync = time.Now()
 	m.wiki.selected = slices.IndexFunc(m.wikiRows(), func(r wikiRow) bool { return r.wikiIndex == len(m.config.Wikis)-1 })
-	m.message = fmt.Sprintf("Added wiki %q", msg.wiki.Name)
-	return m.loadSelectedWikiPage()
+	statusCmd := m.setStatus(fmt.Sprintf("Added wiki %q", msg.wiki.Name))
+	updated, cmd := m.loadSelectedWikiPage()
+	return updated, tea.Batch(statusCmd, cmd)
 }
 
 // confirmRemoveWiki asks before dropping the selected wiki from the config;
@@ -561,8 +562,8 @@ func (m Model) confirmRemoveWiki() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if row.depth() > 0 {
-		m.message = "Only a wiki's top line can be removed — select it with h"
-		return m, nil
+		statusCmd := m.setStatus("Only a wiki's top line can be removed — select it with h")
+		return m, statusCmd
 	}
 	m.wiki.returnMode = m.mode
 	m.mode = ModeConfirm
@@ -578,17 +579,18 @@ func (m Model) removeSelectedWiki() (tea.Model, tea.Cmd) {
 	}
 	removed := m.config.Wikis[row.wikiIndex]
 	if err := m.config.RemoveWikiAt(row.wikiIndex); err != nil {
-		m.message = "Error removing wiki: " + err.Error()
-		return m, nil
+		statusCmd := m.setStatus("Error removing wiki: " + err.Error())
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	delete(m.wiki.trees, wikiID(removed))
 	m.clampWikiSelection()
-	m.message = fmt.Sprintf("Removed wiki %q (nothing was changed in Azure DevOps)", removed.Name)
-	return m.loadSelectedWikiPage()
+	statusCmd := m.setStatus(fmt.Sprintf("Removed wiki %q (nothing was changed in Azure DevOps)", removed.Name))
+	updated, cmd := m.loadSelectedWikiPage()
+	return updated, tea.Batch(statusCmd, cmd)
 }
 
 // editWikiPage fetches the page fresh, so the edit starts from the current
@@ -599,8 +601,8 @@ func (m Model) editWikiPage() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	w := m.config.Wikis[row.wikiIndex]
-	m.message = fmt.Sprintf("Opening %q for editing...", row.page.Title())
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Opening %q for editing...", row.page.Title()))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		token, err := m.lookupPAT(w.PAT)
 		if err != nil {
 			return errMsg{err}
@@ -614,7 +616,7 @@ func (m Model) editWikiPage() (tea.Model, tea.Cmd) {
 			return errMsg{fmt.Errorf("writing wiki page to a temp file: %w", err)}
 		}
 		return wikiEditReadyMsg{edit: wikiEdit{wiki: w, key: row.key, tempPath: tempPath, original: content}}
-	}
+	})
 }
 
 func (m Model) handleWikiEditReady(msg wikiEditReadyMsg) (tea.Model, tea.Cmd) {
@@ -629,18 +631,18 @@ func (m Model) handleWikiEditReady(msg wikiEditReadyMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleWikiEditorFinished(msg wikiEditorFinishedMsg) (tea.Model, tea.Cmd) {
 	if msg.execErr != nil {
 		os.Remove(msg.edit.tempPath)
-		cmd := m.setError("Editor error", msg.execErr)
-		return m, cmd
+		statusCmd := m.setError("Editor error", msg.execErr)
+		return m, statusCmd
 	}
 	edited, err := os.ReadFile(msg.edit.tempPath)
 	if err != nil {
-		cmd := m.setError("Error reading edited page", err)
-		return m, cmd
+		statusCmd := m.setError("Error reading edited page", err)
+		return m, statusCmd
 	}
 	if string(edited) == msg.edit.original.Content {
 		os.Remove(msg.edit.tempPath)
-		m.message = "No changes to publish"
-		return m, nil
+		statusCmd := m.setStatus("No changes to publish")
+		return m, statusCmd
 	}
 	msg.edit.edited = string(edited)
 	m.wiki.pendingEdit = msg.edit
@@ -656,8 +658,8 @@ func (m Model) publishWikiEdit() (tea.Model, tea.Cmd) {
 	m.mode = m.wiki.returnMode
 	edit := m.wiki.pendingEdit
 	m.wiki.pendingEdit = wikiEdit{}
-	m.message = fmt.Sprintf("Publishing %q...", azuredevops.WikiPageTitle(edit.key.path))
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Publishing %q...", azuredevops.WikiPageTitle(edit.key.path)))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		token, err := m.lookupPAT(edit.wiki.PAT)
 		if err != nil {
 			return errMsg{err}
@@ -667,19 +669,21 @@ func (m Model) publishWikiEdit() (tea.Model, tea.Cmd) {
 		}
 		os.Remove(edit.tempPath)
 		return wikiPagePublishedMsg{key: edit.key}
-	}
+	})
 }
 
-func (m *Model) discardWikiEdit() {
+func (m *Model) discardWikiEdit() tea.Cmd {
 	os.Remove(m.wiki.pendingEdit.tempPath)
-	m.message = fmt.Sprintf("Discarded edit to %q", azuredevops.WikiPageTitle(m.wiki.pendingEdit.key.path))
+	statusCmd := m.setStatus(fmt.Sprintf("Discarded edit to %q", azuredevops.WikiPageTitle(m.wiki.pendingEdit.key.path)))
 	m.wiki.pendingEdit = wikiEdit{}
+	return statusCmd
 }
 
 func (m Model) handleWikiPagePublished(msg wikiPagePublishedMsg) (tea.Model, tea.Cmd) {
 	delete(m.wiki.pages, msg.key)
-	m.message = fmt.Sprintf("Published %q", azuredevops.WikiPageTitle(msg.key.path))
-	return m.loadSelectedWikiPage()
+	statusCmd := m.setStatus(fmt.Sprintf("Published %q", azuredevops.WikiPageTitle(msg.key.path)))
+	updated, cmd := m.loadSelectedWikiPage()
+	return updated, tea.Batch(statusCmd, cmd)
 }
 
 // openWikiMarkdown opens the selected page read-only in $EDITOR, the same
@@ -690,8 +694,8 @@ func (m Model) openWikiMarkdown() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	w := m.config.Wikis[row.wikiIndex]
-	m.message = fmt.Sprintf("Preparing %q as markdown...", row.page.Title())
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Preparing %q as markdown...", row.page.Title()))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		token, err := m.lookupPAT(w.PAT)
 		if err != nil {
 			return errMsg{err}
@@ -705,7 +709,7 @@ func (m Model) openWikiMarkdown() (tea.Model, tea.Cmd) {
 			return errMsg{fmt.Errorf("writing wiki page to a temp file: %w", err)}
 		}
 		return adoMarkdownReadyMsg{path: path}
-	}
+	})
 }
 
 func writeWikiTempFile(content string) (string, error) {

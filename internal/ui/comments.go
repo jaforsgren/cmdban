@@ -45,8 +45,8 @@ func (m Model) openComments() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if !m.config.IsADOBoard() {
-		m.message = "Comments are only available on Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Comments are only available on Azure DevOps boards")
+		return m, statusCmd
 	}
 	m.commentsReturnMode = m.mode
 	m.mode = ModeComments
@@ -61,8 +61,8 @@ func (m Model) toggleCommentsPane() (tea.Model, tea.Cmd) {
 	}
 	t := m.selectedTask()
 	if t == nil || t.ADOItemID == 0 {
-		m.message = "Comments are only available on Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Comments are only available on Azure DevOps boards")
+		return m, statusCmd
 	}
 	m.viewCommentsPane = true
 	m, loadComments := m.startLoadingComments(t)
@@ -161,8 +161,8 @@ func (m Model) openCommentEditor() (tea.Model, tea.Cmd) {
 func (m Model) launchCommentEditor(workItemID int, users []azuredevops.IdentityRef) (tea.Model, tea.Cmd) {
 	session, err := newCommentEditorSession(workItemID, users)
 	if err != nil {
-		cmd := m.setError("Error preparing comment editor", err)
-		return m, cmd
+		statusCmd := m.setError("Error preparing comment editor", err)
+		return m, statusCmd
 	}
 
 	return m, tea.ExecProcess(session.command(editorName()), func(err error) tea.Msg {
@@ -180,22 +180,22 @@ func (m Model) handleCommentEditorFinished(msg commentEditorFinishedMsg) (tea.Mo
 	defer os.RemoveAll(msg.tempDir)
 
 	if msg.execErr != nil {
-		cmd := m.setError("Editor error", msg.execErr)
-		return m, cmd
+		statusCmd := m.setError("Editor error", msg.execErr)
+		return m, statusCmd
 	}
 	content, err := os.ReadFile(msg.commentPath)
 	if err != nil {
-		cmd := m.setError("Error reading comment", err)
-		return m, cmd
+		statusCmd := m.setError("Error reading comment", err)
+		return m, statusCmd
 	}
 	text := strings.TrimSpace(string(content))
 	if text == "" {
-		m.message = "Empty comment; nothing posted"
-		return m, nil
+		statusCmd := m.setStatus("Empty comment; nothing posted")
+		return m, statusCmd
 	}
 
-	m.message = "Posting comment..."
-	return m, m.postComment(msg.workItemID, azuredevops.ResolveMentions(text, msg.mentionUsers))
+	statusCmd := m.setStatus("Posting comment...")
+	return m, tea.Batch(statusCmd, m.postComment(msg.workItemID, azuredevops.ResolveMentions(text, msg.mentionUsers)))
 }
 
 func (m Model) postComment(workItemID int, text string) tea.Cmd {
@@ -213,16 +213,16 @@ func (m Model) postComment(workItemID int, text string) tea.Cmd {
 // another work item, its count is bumped instead, and the user's own comment
 // is marked read.
 func (m Model) handleCommentAdded(msg commentAddedMsg) (tea.Model, tea.Cmd) {
-	m.message = "Comment posted"
+	statusCmd := m.setStatus("Comment posted")
 	if msg.workItemID != m.commentsWorkItemID {
 		if t := m.findTaskByADOItemID(msg.workItemID); t != nil {
 			t.ADOCommentCount++
 			m.markCommentsRead(t.ADOItemID, t.ADOCommentCount)
 		}
-		return m, nil
+		return m, statusCmd
 	}
 	m.commentsLoading = true
-	return m, m.fetchComments(msg.workItemID)
+	return m, tea.Batch(statusCmd, m.fetchComments(msg.workItemID))
 }
 
 func (m Model) findTaskByADOItemID(workItemID int) *task.Task {

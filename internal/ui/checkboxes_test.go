@@ -27,7 +27,7 @@ func TestCheckboxChordStagesADOChangeWithoutACommand(t *testing.T) {
 	updated, cmd := m.handleConfirmMode(keyMsgFor("2"))
 	m = updated.(Model)
 
-	if cmd != nil {
+	if !isStatusOnly(cmd) {
 		t.Fatal("toggle returned a command, want nothing sent to ADO")
 	}
 	if m.mode != ModeNormal {

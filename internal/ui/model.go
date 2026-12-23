@@ -399,17 +399,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.commentsLoading = false
 		m.linkedPRsLoading = false
 		m.prPicker.loading = false
-		return m, m.setError("Error", msg.err)
+		statusCmd := m.setError("Error", msg.err)
+		return m, statusCmd
 
 	case taskOrderSavedMsg:
 		return m, nil
 
 	case taskMovedMsg:
-		m.message = msg.message
+		statusCmd := m.setStatus(msg.message)
 		if msg.reload {
-			return m, m.loadTasks()
+			return m, tea.Batch(statusCmd, m.loadTasks())
 		}
-		return m, nil
+		return m, statusCmd
 
 	case editorFinishedMsg:
 		return m.handleEditorFinished(msg)
@@ -680,8 +681,8 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, m.keys.NewBug):
 		m.gPressed = false
 		if !m.config.IsADOBoard() {
-			m.message = "Bugs can only be created on Azure DevOps boards"
-			return m, nil
+			statusCmd := m.setStatus("Bugs can only be created on Azure DevOps boards")
+			return m, statusCmd
 		}
 		return m.startNewTaskInput(inputActionNewBug, "Bug title...")
 
@@ -712,8 +713,8 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Mark):
 		if m.config.IsADOBoard() {
-			m.message = "Marking is not supported for Azure DevOps boards"
-			return m, nil
+			statusCmd := m.setStatus("Marking is not supported for Azure DevOps boards")
+			return m, statusCmd
 		}
 		return m.toggleMark()
 
@@ -744,10 +745,7 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Refresh):
 		m.gPressed = false
-		if m.config.IsADOBoard() {
-			m.message = "Syncing with Azure DevOps..."
-		}
-		return m, m.loadTasks()
+		return m.refresh()
 
 	case key.Matches(msg, m.keys.Boards):
 		m.boardSelectorIndex = m.activeBoardIndex()
@@ -898,9 +896,11 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.textInput.Reset()
 			m.textInput.EchoMode = textinput.EchoNormal
 			if err := m.patStore.Save(); err != nil {
-				return m, m.setError("Error saving PAT", err)
+				statusCmd := m.setError("Error saving PAT", err)
+				return m, statusCmd
 			}
-			return m, m.setStatus(fmt.Sprintf("PAT %q saved", m.pendingPATName))
+			statusCmd := m.setStatus(fmt.Sprintf("PAT %q saved", m.pendingPATName))
+			return m, statusCmd
 		case "ado-url":
 			if value == "" {
 				m.mode = ModeADOSetup
@@ -908,9 +908,9 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			org, project, team, boardLevel, isBacklog, err := parseADOBoardURL(value)
 			if err != nil {
-				m.message = "Invalid ADO URL: " + err.Error()
 				m.mode = ModeNormal
-				return m, nil
+				statusCmd := m.setStatus("Invalid ADO URL: " + err.Error())
+				return m, statusCmd
 			}
 			m.adoSetup.org = org
 			m.adoSetup.project = project
@@ -963,6 +963,7 @@ func (m Model) handleConfirmMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return updated, cmd
 		}
 	}
+	var statusCmd tea.Cmd
 	switch msg.String() {
 	case "y", "Y":
 		if isBulkAction(m.inputAction) {
@@ -992,11 +993,11 @@ func (m Model) handleConfirmMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.mode = m.pendingMove.returnMode
 		}
 		if m.inputAction == inputActionPublishWikiPage {
-			m.discardWikiEdit()
+			statusCmd = m.discardWikiEdit()
 		}
 		m.pendingMove = pendingMove{}
 	}
-	return m, nil
+	return m, statusCmd
 }
 
 // openTaskView shows the selected card full screen, remembering whether it
@@ -1125,10 +1126,7 @@ func (m Model) handleViewMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openComments()
 
 	case key.Matches(msg, m.keys.Refresh):
-		if m.config.IsADOBoard() {
-			m.message = "Syncing with Azure DevOps..."
-		}
-		return m, m.loadTasks()
+		return m.refresh()
 
 	default:
 		m.gPressed = false
@@ -1247,8 +1245,8 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, m.keys.NewBug):
 		m.gPressed = false
 		if !m.config.IsADOBoard() {
-			m.message = "Bugs can only be created on Azure DevOps boards"
-			return m, nil
+			statusCmd := m.setStatus("Bugs can only be created on Azure DevOps boards")
+			return m, statusCmd
 		}
 		return m.startNewTaskInput(inputActionNewBug, "Bug title...")
 
@@ -1281,8 +1279,8 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Mark):
 		if m.config.IsADOBoard() {
-			m.message = "Marking is not supported for Azure DevOps boards"
-			return m, nil
+			statusCmd := m.setStatus("Marking is not supported for Azure DevOps boards")
+			return m, statusCmd
 		}
 		m.gPressed = false
 		return m.toggleMark()
@@ -1322,10 +1320,7 @@ func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Refresh):
 		m.gPressed = false
-		if m.config.IsADOBoard() {
-			m.message = "Syncing with Azure DevOps..."
-		}
-		return m, m.loadTasks()
+		return m.refresh()
 
 	default:
 		m.gPressed = false
@@ -1455,9 +1450,11 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			m.revealedPATIndex = -1
 			if err := m.patStore.Save(); err != nil {
-				return m, m.setError("Error saving", err)
+				statusCmd := m.setError("Error saving", err)
+				return m, statusCmd
 			}
-			return m, m.setStatus(fmt.Sprintf("PAT %q deleted", name))
+			statusCmd := m.setStatus(fmt.Sprintf("PAT %q deleted", name))
+			return m, statusCmd
 		}
 
 	case "esc", "q":
@@ -1527,21 +1524,22 @@ func (m Model) addTagToTask(tag string) (tea.Model, tea.Cmd) {
 	}
 
 	if azuredevops.HasTag(m.assignableTags(t), tag) {
-		m.message = "Tag already exists"
-		return m, nil
+		statusCmd := m.setStatus("Tag already exists")
+		return m, statusCmd
 	}
 
+	var statusCmd tea.Cmd
 	if m.config.IsADOBoard() {
-		m.message = fmt.Sprintf("Adding tag %q in Azure DevOps...", tag)
+		statusCmd = m.setStatus(fmt.Sprintf("Adding tag %q in Azure DevOps...", tag))
 	}
 	service := m.taskService()
 	service.ApplyTag(t, tag)
-	return m, func() tea.Msg {
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		if err := service.PersistTag(t, tag); err != nil {
 			return errMsg{err}
 		}
 		return taskSavedMsg{t}
-	}
+	})
 }
 
 func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
@@ -1569,7 +1567,9 @@ func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 			statusCmd := m.setStatus("Task directory set to: " + parts[2])
 			return m, tea.Batch(statusCmd, m.loadTasks())
 		}
-		m.message = "Usage: settings dir <path>"
+		m.mode = ModeNormal
+		statusCmd := m.setStatus("Usage: settings dir <path>")
+		return m, statusCmd
 
 	case "pats", "p":
 		m.patSelectorIndex = 0
@@ -1615,14 +1615,24 @@ func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 			m.inputAction = "clear-lane"
 			return m, nil
 		}
-		m.message = "Lane is already empty"
+		m.mode = ModeNormal
+		statusCmd := m.setStatus("Lane is already empty")
+		return m, statusCmd
 
 	default:
-		m.message = "Unknown command: " + parts[0]
+		m.mode = ModeNormal
+		statusCmd := m.setStatus("Unknown command: " + parts[0])
+		return m, statusCmd
 	}
+}
 
-	m.mode = ModeNormal
-	return m, nil
+// refresh reloads the board, announcing the sync on Azure DevOps boards where it takes a while.
+func (m Model) refresh() (tea.Model, tea.Cmd) {
+	if !m.config.IsADOBoard() {
+		return m, m.loadTasks()
+	}
+	statusCmd := m.setStatus("Syncing with Azure DevOps...")
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) handleSettingsCommand(value string) (tea.Model, tea.Cmd) {
@@ -1664,17 +1674,18 @@ func (m Model) createTask(title, workItemType string) (tea.Model, tea.Cmd) {
 	m.mode = ModeNormal
 	lane := m.newTaskLane()
 
+	var statusCmd tea.Cmd
 	if m.config.IsADOBoard() {
-		m.message = fmt.Sprintf("Creating %s (can't be undone)...", workItemType)
+		statusCmd = m.setStatus(fmt.Sprintf("Creating %s (can't be undone)...", workItemType))
 	}
 	service := m.taskService()
-	return m, func() tea.Msg {
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		t, err := service.Create(title, workItemType, lane)
 		if err != nil {
 			return errMsg{err}
 		}
 		return taskSavedMsg{t}
-	}
+	})
 }
 
 // newTaskLane is where a new task lands: the active lane on local boards, and
@@ -1713,8 +1724,8 @@ func (m Model) editTask(title string) (tea.Model, tea.Cmd) {
 func (m Model) deleteTask() (tea.Model, tea.Cmd) {
 	m.mode = ModeNormal
 	if m.config.IsADOBoard() {
-		m.message = "Use Azure DevOps to delete work items"
-		return m, nil
+		statusCmd := m.setStatus("Use Azure DevOps to delete work items")
+		return m, statusCmd
 	}
 	t := m.selectedTask()
 	if t == nil {
@@ -1733,8 +1744,8 @@ func (m Model) deleteTask() (tea.Model, tea.Cmd) {
 func (m Model) clearLane() (tea.Model, tea.Cmd) {
 	m.mode = ModeNormal
 	if m.config.IsADOBoard() {
-		m.message = "Use Azure DevOps to delete work items"
-		return m, nil
+		statusCmd := m.setStatus("Use Azure DevOps to delete work items")
+		return m, statusCmd
 	}
 	lane := m.board.Lanes[m.activeLane]
 	tasks := slices.Clone(m.board.Tasks[lane])
@@ -1779,8 +1790,8 @@ func (m Model) openInEditor(filePath string) tea.Cmd {
 func (m Model) openADOEditor(t *task.Task) (tea.Model, tea.Cmd) {
 	tmpPath, err := writeADOEditTempFile(t)
 	if err != nil {
-		cmd := m.setError("Error creating temp file", err)
-		return m, cmd
+		statusCmd := m.setError("Error creating temp file", err)
+		return m, statusCmd
 	}
 
 	c := editorCommand(tmpPath)
@@ -1823,20 +1834,20 @@ func (m Model) handleADOEditorFinished(msg adoEditorFinishedMsg) (tea.Model, tea
 	defer os.Remove(msg.tempPath)
 
 	if msg.execErr != nil {
-		cmd := m.setError("Editor error", msg.execErr)
-		return m, cmd
+		statusCmd := m.setError("Editor error", msg.execErr)
+		return m, statusCmd
 	}
 
 	title, description, err := readADOEditTempFile(msg.tempPath)
 	if err != nil {
-		cmd := m.setError("Error reading temp file", err)
-		return m, cmd
+		statusCmd := m.setError("Error reading temp file", err)
+		return m, statusCmd
 	}
 
 	title = strings.TrimSpace(title)
 	if title == "" {
-		m.message = "Title cannot be empty; edit discarded"
-		return m, nil
+		statusCmd := m.setStatus("Title cannot be empty; edit discarded")
+		return m, statusCmd
 	}
 
 	if title == msg.task.Title && description == msg.task.Description {
@@ -1872,8 +1883,8 @@ func (m Model) withSelectedTaskURL(action func(Model, string) (tea.Model, tea.Cm
 
 	url, ok := m.taskURL(t)
 	if !ok {
-		m.message = "No URL found for this task"
-		return m, nil
+		statusCmd := m.setStatus("No URL found for this task")
+		return m, statusCmd
 	}
 	return action(m, url)
 }
@@ -1884,29 +1895,29 @@ func (m Model) copyURL(url string) (tea.Model, tea.Cmd) {
 
 func (m Model) copyToClipboard(text, successMessage string) (tea.Model, tea.Cmd) {
 	if err := writeClipboard(text); err != nil {
-		cmd := m.setError("Failed to copy to clipboard", err)
-		return m, cmd
+		statusCmd := m.setError("Failed to copy to clipboard", err)
+		return m, statusCmd
 	}
-	m.message = successMessage
-	return m, nil
+	statusCmd := m.setStatus(successMessage)
+	return m, statusCmd
 }
 
 // openBoardURL opens the ADO board's web page; local boards have none.
 func (m Model) openBoardURL() (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() {
-		m.message = "Only Azure DevOps boards have a web page"
-		return m, nil
+		statusCmd := m.setStatus("Only Azure DevOps boards have a web page")
+		return m, statusCmd
 	}
 	return m.openURL(azuredevops.BoardWebURL(m.config.ActiveBoard().AzureDevOps))
 }
 
 func (m Model) openURL(url string) (tea.Model, tea.Cmd) {
 	if err := openInBrowser(url); err != nil {
-		cmd := m.setError("Failed to open URL", err)
-		return m, cmd
+		statusCmd := m.setError("Failed to open URL", err)
+		return m, statusCmd
 	}
-	m.message = "Opened " + url
-	return m, nil
+	statusCmd := m.setStatus("Opened " + url)
+	return m, statusCmd
 }
 
 // taskURL resolves the URL to open for a task: for Azure DevOps boards it is
@@ -1958,17 +1969,16 @@ func (m Model) openConfigInEditor() tea.Cmd {
 func (m Model) reloadConfig() (tea.Model, tea.Cmd) {
 	newConfig, err := config.Load()
 	if err != nil {
-		cmd := m.setError("Error reloading config", err)
-		return m, cmd
+		statusCmd := m.setError("Error reloading config", err)
+		return m, statusCmd
 	}
 	m.config = newConfig
-	m.message = "Config reloaded"
-
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0
 	m.activeTask = 0
 
-	return m, m.loadTasks()
+	statusCmd := m.setStatus("Config reloaded")
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) moveTaskLeft() (tea.Model, tea.Cmd) {
@@ -2040,14 +2050,14 @@ func (m Model) moveBoardTargets() []config.Board {
 
 func (m Model) startMoveBoard() (tea.Model, tea.Cmd) {
 	if m.selectedTask() == nil {
-		m.message = "No task selected"
 		m.mode = ModeNormal
-		return m, nil
+		statusCmd := m.setStatus("No task selected")
+		return m, statusCmd
 	}
 	if len(m.moveBoardTargets()) == 0 {
-		m.message = "No other boards to move this task to"
 		m.mode = ModeNormal
-		return m, nil
+		statusCmd := m.setStatus("No other boards to move this task to")
+		return m, statusCmd
 	}
 	m.moveBoardIndex = 0
 	m.mode = ModeMoveBoard
@@ -2112,8 +2122,8 @@ func (m Model) moveTaskToBoard(target *config.Board) (tea.Model, tea.Cmd) {
 	}
 
 	if target.Type == config.BoardTypeAzureDevOps {
-		m.message = "Moving tasks into Azure DevOps boards isn't supported"
-		return m, nil
+		statusCmd := m.setStatus("Moving tasks into Azure DevOps boards isn't supported")
+		return m, statusCmd
 	}
 
 	sourceBoard := m.config.ActiveBoard()
@@ -2189,8 +2199,8 @@ func (m Model) toggleTaskDone() (tea.Model, tea.Cmd) {
 
 func (m Model) reorderTask(delta int) (tea.Model, tea.Cmd) {
 	if m.config.IsADOBoard() {
-		m.message = "Reordering is not supported for Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Reordering is not supported for Azure DevOps boards")
+		return m, statusCmd
 	}
 
 	t := m.selectedTask()
@@ -3001,8 +3011,8 @@ func (m Model) handleBoardSelectorMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.boardSelectorIndex < len(boards) {
 			board := boards[m.boardSelectorIndex]
 			if board.Disabled {
-				m.message = fmt.Sprintf("Board %q is disabled — press space to enable it", board.Name)
-				return m, nil
+				statusCmd := m.setStatus(fmt.Sprintf("Board %q is disabled — press space to enable it", board.Name))
+				return m, statusCmd
 			}
 			return m.switchBoard(board.Name)
 		}
@@ -3066,15 +3076,15 @@ func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 	board.Name = name
 	m.mode = ModeBoardSelector
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
-		cmd := m.setError("Error renaming board", err)
-		return m, cmd
+		statusCmd := m.setError("Error renaming board", err)
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
-	m.message = fmt.Sprintf("Renamed board %q to %q", m.promptedBoard.name, name)
-	return m, nil
+	statusCmd := m.setStatus(fmt.Sprintf("Renamed board %q to %q", m.promptedBoard.name, name))
+	return m, statusCmd
 }
 
 // toggleBoardDisabled disables or re-enables the board at index, staying in
@@ -3082,19 +3092,19 @@ func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 func (m Model) toggleBoardDisabled(index int) (tea.Model, tea.Cmd) {
 	disabled, err := m.config.ToggleBoardDisabledAt(index)
 	if err != nil {
-		cmd := m.setError("Error toggling board", err)
-		return m, cmd
+		statusCmd := m.setError("Error toggling board", err)
+		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	state := "Enabled"
 	if disabled {
 		state = "Disabled"
 	}
-	m.message = fmt.Sprintf("%s board %q", state, m.config.Boards[index].Name)
-	return m, nil
+	statusCmd := m.setStatus(fmt.Sprintf("%s board %q", state, m.config.Boards[index].Name))
+	return m, statusCmd
 }
 
 // rejectTakenBoardName keeps the prompt open with an explanation when another
@@ -3113,8 +3123,8 @@ func (m Model) saveLocalBoardEdit(name, directory string) (tea.Model, tea.Cmd) {
 	board.Directory = directory
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error updating board", err)
-		return m, cmd
+		statusCmd := m.setError("Error updating board", err)
+		return m, statusCmd
 	}
 	return m.saveAndOpenLocalBoard(name)
 }
@@ -3122,8 +3132,8 @@ func (m Model) saveLocalBoardEdit(name, directory string) (tea.Model, tea.Cmd) {
 func (m Model) createBoard(name, directory string) (tea.Model, tea.Cmd) {
 	if err := m.config.AddBoard(name, directory); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error adding board", err)
-		return m, cmd
+		statusCmd := m.setError("Error adding board", err)
+		return m, statusCmd
 	}
 	return m.saveAndOpenLocalBoard(name)
 }
@@ -3131,8 +3141,8 @@ func (m Model) createBoard(name, directory string) (tea.Model, tea.Cmd) {
 func (m Model) saveAndOpenLocalBoard(name string) (tea.Model, tea.Cmd) {
 	if err := m.config.Save(); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	updated, cmd := m.switchBoard(name)
 	// The directory is created after switching, since it belongs to the
@@ -3156,8 +3166,8 @@ func (m Model) switchBoard(name string) (tea.Model, tea.Cmd) {
 func (m Model) cycleRecentBoard() (tea.Model, tea.Cmd) {
 	next := m.config.NextRecentBoard()
 	if next == "" {
-		m.message = "No other recent boards"
-		return m, nil
+		statusCmd := m.setStatus("No other recent boards")
+		return m, statusCmd
 	}
 	return m.activateBoard(next)
 }
@@ -3166,8 +3176,8 @@ func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.config.CurrentBoard = name
 	if err := m.config.Save(); err != nil {
 		m.mode = ModeNormal
-		cmd := m.setError("Error saving config", err)
-		return m, cmd
+		statusCmd := m.setError("Error saving config", err)
+		return m, statusCmd
 	}
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0
@@ -3176,11 +3186,12 @@ func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.lastSyncTime = time.Time{}
 	m.minimizedLanes = make(map[task.Status]bool)
 	m.typeFilter = typeFilter{}
-	m.message = "Switched to board: " + name
+	status := "Switched to board: " + name
 	if m.config.IsADOBoard() {
-		m.message = "Switched to board: " + name + " — syncing..."
+		status += " — syncing..."
 	}
-	return m, m.loadTasks()
+	statusCmd := m.setStatus(status)
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) renderMoveBoardSelector() string {

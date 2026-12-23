@@ -51,15 +51,15 @@ func (m Model) cardColor(name string) lipgloss.Color {
 func (m Model) startCardColorChord() (tea.Model, tea.Cmd) {
 	m.gPressed = false
 	if m.config.IsADOBoard() {
-		m.message = "Card colors are not supported for Azure DevOps boards"
-		return m, nil
+		statusCmd := m.setStatus("Card colors are not supported for Azure DevOps boards")
+		return m, statusCmd
 	}
 	if m.selectedTask() == nil {
 		return m, nil
 	}
 	m.cardColorPressed = true
-	m.message = m.cardColorPrompt()
-	return m, nil
+	statusCmd := m.setStatus(m.cardColorPrompt())
+	return m, statusCmd
 }
 
 // cardColorPrompt lists each preset with its key so the chord's second key

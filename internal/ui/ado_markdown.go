@@ -28,14 +28,14 @@ type adoMarkdownClosedMsg struct {
 func (m Model) openADOMarkdown() (tea.Model, tea.Cmd) {
 	t := m.selectedTask()
 	if t == nil || t.ADOItemID == 0 {
-		m.message = "Markdown view is only available for Azure DevOps work items"
-		return m, nil
+		statusCmd := m.setStatus("Markdown view is only available for Azure DevOps work items")
+		return m, statusCmd
 	}
 	url, _ := m.taskURL(t)
 	provider := m.adoProvider()
 	snapshot := *t
-	m.message = fmt.Sprintf("Preparing #%d as markdown...", t.ADOItemID)
-	return m, func() tea.Msg {
+	statusCmd := m.setStatus(fmt.Sprintf("Preparing #%d as markdown...", t.ADOItemID))
+	return m, tea.Batch(statusCmd, func() tea.Msg {
 		comments, err := provider.FetchComments(snapshot.ADOItemID)
 		if err != nil {
 			return errMsg{err}
@@ -45,7 +45,7 @@ func (m Model) openADOMarkdown() (tea.Model, tea.Cmd) {
 			return errMsg{fmt.Errorf("writing markdown for #%d: %w", snapshot.ADOItemID, err)}
 		}
 		return adoMarkdownReadyMsg{path: path}
-	}
+	})
 }
 
 func (m Model) handleADOMarkdownReady(msg adoMarkdownReadyMsg) (tea.Model, tea.Cmd) {
@@ -58,7 +58,8 @@ func (m Model) handleADOMarkdownReady(msg adoMarkdownReadyMsg) (tea.Model, tea.C
 func (m Model) handleADOMarkdownClosed(msg adoMarkdownClosedMsg) (tea.Model, tea.Cmd) {
 	os.Remove(msg.path)
 	if msg.execErr != nil {
-		return m, m.setError("Editor error", msg.execErr)
+		statusCmd := m.setError("Editor error", msg.execErr)
+		return m, statusCmd
 	}
 	return m, nil
 }
