@@ -475,8 +475,8 @@ func TestToggleTopBarHidesAndPersists(t *testing.T) {
 		t.Fatalf("View() height = %d with topbar hidden, want %d", got, testHeight)
 	}
 	reloaded, err := config.Load()
-	if err != nil || !reloaded.HideTopBar {
-		t.Fatalf("HideTopBar not persisted (err = %v)", err)
+	if err != nil || !reloaded.TopBarHidden {
+		t.Fatalf("TopBarHidden not persisted (err = %v)", err)
 	}
 
 	m = pressKey(t, m, "T")
@@ -491,8 +491,8 @@ func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 	m.viewCommentsPane = true
 
 	m = pressKey(t, m, "T")
-	if !m.config.HideTopBar || m.mode != ModeView || !m.viewCommentsPane {
-		t.Fatalf("HideTopBar = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.config.HideTopBar, m.mode, m.viewCommentsPane)
+	if !m.config.TopBarHidden || m.mode != ModeView || !m.viewCommentsPane {
+		t.Fatalf("TopBarHidden = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.config.TopBarHidden, m.mode, m.viewCommentsPane)
 	}
 
 	m.mode = ModeNormal
@@ -501,7 +501,7 @@ func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 		t.Fatalf("mode = %v after /, want ModeSearch", m.mode)
 	}
 	m = pressKey(t, m, "T")
-	if !m.config.HideTopBar {
+	if !m.config.TopBarHidden {
 		t.Fatal("T while typing a search toggled the topbar, want it typed instead")
 	}
 }

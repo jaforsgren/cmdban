@@ -5,53 +5,53 @@ import (
 	"testing"
 )
 
-func TestLiveReloadIsOffByDefaultAndRToggles(t *testing.T) {
+func TestAutoRefreshIsOffByDefaultAndRToggles(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	if m.liveReload {
-		t.Fatal("liveReload = true by default, want false")
+	if m.config.AutoRefreshEnabled {
+		t.Fatal("autoRefresh = true by default, want false")
 	}
 
 	got, cmd := m.Update(keyMsgFor("R"))
 	m = got.(Model)
-	if !m.liveReload || cmd == nil {
-		t.Fatalf("liveReload = %v, cmd = %v after R; want on with a tick scheduled", m.liveReload, cmd)
+	if !m.config.AutoRefreshEnabled || cmd == nil {
+		t.Fatalf("autoRefresh = %v, cmd = %v after R; want on with a tick scheduled", m.config.AutoRefreshEnabled, cmd)
 	}
 
 	m = pressKey(t, m, "R")
-	if m.liveReload {
-		t.Fatal("liveReload = true after second R, want off")
+	if m.config.AutoRefreshEnabled {
+		t.Fatal("autoRefresh = true after second R, want off")
 	}
 }
 
-func TestLiveReloadTickSyncsOnlyForCurrentLoop(t *testing.T) {
+func TestAutoRefreshTickSyncsOnlyForCurrentLoop(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "R")
 
-	if _, cmd := m.Update(liveReloadTickMsg{generation: m.liveReloadGeneration}); cmd == nil {
+	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration}); cmd == nil {
 		t.Fatal("current tick returned no command, want a sync and the next tick")
 	}
-	if _, cmd := m.Update(liveReloadTickMsg{generation: m.liveReloadGeneration - 1}); cmd != nil {
+	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration - 1}); cmd != nil {
 		t.Fatal("stale tick returned a command, want it dropped")
 	}
 
 	m = pressKey(t, m, "R")
-	if _, cmd := m.Update(liveReloadTickMsg{generation: m.liveReloadGeneration}); cmd != nil {
-		t.Fatal("tick after turning live reload off returned a command, want none")
+	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration}); cmd != nil {
+		t.Fatal("tick after turning auto-refresh off returned a command, want none")
 	}
 }
 
-func TestSyncedLineMarksLiveReload(t *testing.T) {
+func TestSyncedLineMarksAutoRefresh(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
 	if strings.Contains(m.syncedLine(), "live") {
-		t.Fatal("synced line mentions live reload while off")
+		t.Fatal("synced line mentions auto-refresh while off")
 	}
 
-	m.liveReload = true
+	m.config.AutoRefreshEnabled = true
 	line := m.syncedLine()
 	if !strings.Contains(line, "Synced:") || !strings.Contains(line, "live") {
 		t.Fatalf("synced line = %q, want it marked live", line)
 	}
 	if !strings.Contains(m.renderTopBar(), "· live") {
-		t.Fatal("topbar does not show the live reload marker")
+		t.Fatal("topbar does not show the auto-refresh marker")
 	}
 }
 

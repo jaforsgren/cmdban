@@ -49,7 +49,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `/` | Search titles and tags (`esc` clears) |
 | `.` | Minimize the lane |
 | `r` | Refresh |
-| `R` | Toggle live reload: re-syncs every 30s (`live_reload_seconds`); the topbar's Synced line turns red while on |
+| `R` | Toggle auto-refresh: re-syncs every 30s (`auto_refresh_seconds`); the topbar's Synced line turns red while on |
 | `T` | Toggle the topbar (remembered as `hide_topbar`) |
 | `ctrl+b` | Board switcher (`a` new local, `A` new ADO, `e` edit selected, `r` rename selected, `space` enable/disable selected) |
 | `ctrl+n` | Next recent board |
@@ -155,7 +155,7 @@ Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `yp`, `yr`, `H` / `L`) work 
 | `F` | Favorite pages: the find picker limited to your favorites |
 | `space` `s` `g` | Grep pages: search every line of every page (reads all pages the first time; ignores case unless you type an upper case letter) |
 | `r` | Refresh every wiki |
-| `R` | Toggle watch: refresh the wikis and the pages you've opened every 30s (`live_reload_seconds`); the Synced line turns red while on |
+| `R` | Toggle watch: refresh the wikis and the pages you've opened every 30s (`auto_refresh_seconds`); the Synced line turns red while on |
 | `a` | Add a wiki: paste a page URL from the browser |
 | `x` | Remove the selected wiki from cmdban (its top line only; nothing changes in Azure DevOps) |
 | `q` / `esc` | Back to the board |

@@ -61,12 +61,12 @@ func TestStatusLineAppendsMessage(t *testing.T) {
 	}
 }
 
-func TestStatusLineMarksLiveReload(t *testing.T) {
+func TestStatusLineMarksAutoRefresh(t *testing.T) {
 	m, _ := newVisualModel(t, "one")
-	m.liveReload = true
+	m.config.AutoRefreshEnabled = true
 
 	if footer := plainFooter(m); !strings.Contains(footer, "· live") {
-		t.Fatalf("footer = %q, want the live reload marker", footer)
+		t.Fatalf("footer = %q, want the auto-refresh marker", footer)
 	}
 }
 

@@ -24,8 +24,9 @@ boards:
         hidden: true
     disabled: true   # kept in the config, toggled with space in the board switcher
 
-live_reload_seconds: 30
-hide_topbar: false
+auto_refresh_enabled: false
+auto_refresh_seconds: 30
+top_bar_hidden: false
 ignore_files:
   - CLAUDE.md
 card_colors:
@@ -50,8 +51,11 @@ card_colors:
 | `boards[].columns` | Lanes, in order; `hidden: true` keeps a column out of view |
 | `boards[].disabled` | Keeps the board in the config but out of `ctrl+n`, move targets and switching (`space` in the board switcher toggles it) |
 | `boards[].type` / `azuredevops` | Azure DevOps boards — see [Azure DevOps](azure-devops.md) |
-| `live_reload_seconds` | Re-sync interval while live reload (`R`) is on |
-| `hide_topbar` | Start with the topbar hidden (`T` toggles it) |
+| `auto_refresh_enabled` | Start with auto-refresh on; `R` toggles it and saves the choice |
+| `auto_refresh_seconds` | Re-sync interval while auto-refresh (`R`) is on |
+| `top_bar_hidden` | Start with the topbar hidden; `T` toggles it and saves the choice |
+
+Older versions used `live_reload_seconds` and `hide_topbar`; they are renamed in the file the first time cmdban loads it.
 | `ignore_files` | Markdown files in a board directory that aren't tasks |
 | `card_colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
 

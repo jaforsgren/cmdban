@@ -732,7 +732,7 @@ func (m Model) handleWikiPageKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		return model, cmd, true
 	}
 	switch {
-	case key.Matches(msg, m.keys.LiveReload):
+	case key.Matches(msg, m.keys.AutoRefresh):
 		model, cmd := m.toggleWikiWatch()
 		return model, cmd, true
 	case key.Matches(msg, m.keys.Help):

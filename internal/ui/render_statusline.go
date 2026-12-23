@@ -25,7 +25,7 @@ var (
 				Padding(0, 1)
 	statusLineSegmentStyle = lipgloss.NewStyle().Foreground(SubtleColor)
 	statusLineMessageStyle = lipgloss.NewStyle().Foreground(WarningColor)
-	statusLineLiveStyle    = topBarLiveReloadStyle
+	statusLineLiveStyle    = topBarAutoRefreshStyle
 	commandLineStyle       = lipgloss.NewStyle().Padding(0, 1)
 )
 
@@ -75,7 +75,7 @@ func (m Model) statusLineSegments() []string {
 	for i := range segments {
 		segments[i] = statusLineSegmentStyle.Render(segments[i])
 	}
-	return append(segments, statusLineSyncSegment(m.lastSyncTime, m.liveReload))
+	return append(segments, statusLineSyncSegment(m.lastSyncTime, m.config.AutoRefreshEnabled))
 }
 
 func statusLineSyncSegment(lastSync time.Time, live bool) string {

@@ -63,7 +63,7 @@ type KeyMap struct {
 	NextRecentBoard key.Binding
 	NewBug          key.Binding
 	LinkPR          key.Binding
-	LiveReload      key.Binding
+	AutoRefresh     key.Binding
 	ToggleTopBar    key.Binding
 	Unassigned      key.Binding
 	CommentsPane    key.Binding
@@ -256,9 +256,9 @@ var DefaultKeyMap = KeyMap{
 		key.WithKeys("T"),
 		key.WithHelp("T", "toggle topbar"),
 	),
-	LiveReload: key.NewBinding(
+	AutoRefresh: key.NewBinding(
 		key.WithKeys("R"),
-		key.WithHelp("R", "toggle live reload"),
+		key.WithHelp("R", "toggle auto-refresh"),
 	),
 	LinkPR: key.NewBinding(
 		key.WithKeys("l"),

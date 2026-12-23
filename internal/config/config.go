@@ -104,6 +104,16 @@ func Load() (*Config, error) {
 		cfg.CardColors = DefaultCardColors
 	}
 
+	migrated, err := cfg.migrateLegacyKeys(data)
+	if err != nil {
+		return nil, err
+	}
+	if migrated {
+		if err := cfg.Save(); err != nil {
+			return nil, err
+		}
+	}
+
 	return cfg, nil
 }
 

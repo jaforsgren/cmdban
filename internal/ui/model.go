@@ -164,8 +164,7 @@ type Model struct {
 	// helpReturnMode is the screen closing help goes back to.
 	helpReturnMode Mode
 
-	liveReload           bool
-	liveReloadGeneration int
+	autoRefreshGeneration int
 }
 
 type tasksLoadedMsg struct {
@@ -173,7 +172,7 @@ type tasksLoadedMsg struct {
 	// after switching boards would otherwise replace the new board's tasks.
 	board string
 	tasks []*task.Task
-	// background marks a live reload sync, which leaves the footer message
+	// background marks an auto-refresh sync, which leaves the footer message
 	// alone.
 	background bool
 }
@@ -270,7 +269,11 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.loadTasks(), scheduleStatusClock())
+	cmds := []tea.Cmd{m.loadTasks(), scheduleStatusClock()}
+	if m.config.AutoRefreshEnabled {
+		cmds = append(cmds, m.scheduleAutoRefresh())
+	}
+	return tea.Batch(cmds...)
 }
 
 // loadTasks fixes the board when the load is dispatched rather than when it
@@ -330,8 +333,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case liveReloadTickMsg:
-		return m.handleLiveReloadTick(msg)
+	case autoRefreshTickMsg:
+		return m.handleAutoRefreshTick(msg)
 
 	case statusClockMsg:
 		return m, scheduleStatusClock()
@@ -757,9 +760,9 @@ func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.gPressed = false
 		return m.toggleUnassigned()
 
-	case key.Matches(msg, m.keys.LiveReload):
+	case key.Matches(msg, m.keys.AutoRefresh):
 		m.gPressed = false
-		return m.toggleLiveReload()
+		return m.toggleAutoRefresh()
 
 	case key.Matches(msg, m.keys.NextRecentBoard):
 		m.gPressed = false
@@ -2316,7 +2319,7 @@ func (m Model) View() string {
 		return "Loading..."
 	}
 
-	if m.config.HideTopBar {
+	if m.config.TopBarHidden {
 		return lipgloss.JoinVertical(lipgloss.Left, m.renderBoard(), m.renderFooter())
 	}
 	return lipgloss.JoinVertical(lipgloss.Left, m.renderTopBar(), m.renderBoard(), m.renderFooter())

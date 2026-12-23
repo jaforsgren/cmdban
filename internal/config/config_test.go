@@ -659,12 +659,12 @@ func TestLaneSlug(t *testing.T) {
 	}
 }
 
-func TestLiveReloadIntervalDefaultsAndConfigures(t *testing.T) {
-	if got := (&Config{}).LiveReloadInterval(); got != DefaultLiveReloadInterval {
-		t.Fatalf("default LiveReloadInterval() = %v, want %v", got, DefaultLiveReloadInterval)
+func TestAutoRefreshIntervalDefaultsAndConfigures(t *testing.T) {
+	if got := (&Config{}).AutoRefreshInterval(); got != DefaultAutoRefreshInterval {
+		t.Fatalf("default AutoRefreshInterval() = %v, want %v", got, DefaultAutoRefreshInterval)
 	}
-	if got := (&Config{LiveReloadSeconds: 10}).LiveReloadInterval(); got != 10*time.Second {
-		t.Fatalf("LiveReloadInterval() = %v, want 10s", got)
+	if got := (&Config{AutoRefreshSeconds: 10}).AutoRefreshInterval(); got != 10*time.Second {
+		t.Fatalf("AutoRefreshInterval() = %v, want 10s", got)
 	}
 }
 
@@ -940,5 +940,33 @@ func TestSaveThroughASymlinkUpdatesTheTargetAndKeepsTheLink(t *testing.T) {
 	data, err := os.ReadFile(target)
 	if err != nil || !strings.Contains(string(data), "current_board: renamed") {
 		t.Fatalf("target = %q (%v), want the saved config", data, err)
+	}
+}
+
+func TestLoadMovesLegacyKeysToTheirNewNamesOnce(t *testing.T) {
+	path := configPathIn(t, t.TempDir())
+	content := "current_board: b\nboards:\n  - name: b\n    directory: /tasks\nlive_reload_seconds: 12\nhide_topbar: true\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.AutoRefreshSeconds != 12 || !cfg.TopBarHidden {
+		t.Fatalf("AutoRefreshSeconds = %d, TopBarHidden = %v; want the legacy values", cfg.AutoRefreshSeconds, cfg.TopBarHidden)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := string(data)
+	if strings.Contains(saved, "live_reload_seconds") || strings.Contains(saved, "hide_topbar") {
+		t.Fatalf("saved config still has legacy keys:\n%s", saved)
+	}
+	if !strings.Contains(saved, "auto_refresh_seconds: 12") || !strings.Contains(saved, "top_bar_hidden: true") {
+		t.Fatalf("saved config lacks the new keys:\n%s", saved)
 	}
 }

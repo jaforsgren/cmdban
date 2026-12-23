@@ -501,8 +501,8 @@ func TestShiftRTogglesWikiWatch(t *testing.T) {
 	if !m.wiki.watch {
 		t.Fatal("watch off after R, want on")
 	}
-	if m.liveReload {
-		t.Fatal("board live reload turned on, want wiki watch kept separate")
+	if m.config.AutoRefreshEnabled {
+		t.Fatal("board auto-refresh turned on, want wiki watch kept separate")
 	}
 
 	_, cmd := m.Update(wikiWatchTickMsg{generation: m.wiki.watchGeneration})

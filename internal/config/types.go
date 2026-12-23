@@ -203,20 +203,22 @@ type Config struct {
 	// CardColors are picked by position with the card colour chord, so only
 	// the first MaxCardColors are reachable.
 	CardColors []CardColor `yaml:"card_colors,omitempty"`
-	// LiveReloadSeconds is how often live reload re-syncs; 0 means the
+	// AutoRefreshEnabled keeps auto-refresh (R) on across restarts.
+	AutoRefreshEnabled bool `yaml:"auto_refresh_enabled,omitempty"`
+	// AutoRefreshSeconds is how often auto-refresh re-syncs; 0 means the
 	// default.
-	LiveReloadSeconds int  `yaml:"live_reload_seconds,omitempty"`
-	HideTopBar        bool `yaml:"hide_topbar,omitempty"`
-	configPath        string
+	AutoRefreshSeconds int  `yaml:"auto_refresh_seconds,omitempty"`
+	TopBarHidden       bool `yaml:"top_bar_hidden,omitempty"`
+	configPath         string
 }
 
-const DefaultLiveReloadInterval = 30 * time.Second
+const DefaultAutoRefreshInterval = 30 * time.Second
 
-func (c *Config) LiveReloadInterval() time.Duration {
-	if c.LiveReloadSeconds <= 0 {
-		return DefaultLiveReloadInterval
+func (c *Config) AutoRefreshInterval() time.Duration {
+	if c.AutoRefreshSeconds <= 0 {
+		return DefaultAutoRefreshInterval
 	}
-	return time.Duration(c.LiveReloadSeconds) * time.Second
+	return time.Duration(c.AutoRefreshSeconds) * time.Second
 }
 
 const MaxRecentBoards = 4

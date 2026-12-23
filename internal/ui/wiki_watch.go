@@ -17,8 +17,8 @@ type wikiWatchTickMsg struct {
 	generation int
 }
 
-// toggleWikiWatch turns on refreshing the wikis every live reload interval,
-// the wiki counterpart of the board's live reload.
+// toggleWikiWatch turns on refreshing the wikis every auto-refresh interval,
+// the wiki counterpart of the board's auto-refresh.
 func (m Model) toggleWikiWatch() (tea.Model, tea.Cmd) {
 	m.wiki.watch = !m.wiki.watch
 	m.wiki.watchGeneration++
@@ -26,13 +26,13 @@ func (m Model) toggleWikiWatch() (tea.Model, tea.Cmd) {
 		statusCmd := m.setStatus("Wiki watch off")
 		return m, statusCmd
 	}
-	statusCmd := m.setStatus(fmt.Sprintf("Wiki watch on — refreshing every %s", m.config.LiveReloadInterval()))
+	statusCmd := m.setStatus(fmt.Sprintf("Wiki watch on — refreshing every %s", m.config.AutoRefreshInterval()))
 	return m, tea.Batch(statusCmd, m.scheduleWikiWatch())
 }
 
 func (m Model) scheduleWikiWatch() tea.Cmd {
 	generation := m.wiki.watchGeneration
-	return tea.Tick(m.config.LiveReloadInterval(), func(time.Time) tea.Msg {
+	return tea.Tick(m.config.AutoRefreshInterval(), func(time.Time) tea.Msg {
 		return wikiWatchTickMsg{generation: generation}
 	})
 }

@@ -39,19 +39,19 @@ var (
 			BorderStyle(lipgloss.NormalBorder()).
 			BorderBottom(true).
 			BorderForeground(BorderColor)
-	topBarTitleStyle      = lipgloss.NewStyle().Foreground(ActiveColor).Bold(true)
-	topBarHeadingStyle    = lipgloss.NewStyle().Foreground(SubtleColor).Bold(true)
-	topBarSeparatorStyle  = lipgloss.NewStyle().Foreground(BorderColor)
-	topBarLabelStyle      = lipgloss.NewStyle().Foreground(ActiveColor)
-	topBarValueStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
-	topBarDimStyle        = lipgloss.NewStyle().Foreground(SubtleColor)
-	topBarActiveStyle     = lipgloss.NewStyle().Foreground(SuccessColor).Bold(true)
-	topBarKeyStyle        = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
-	topBarLiveReloadStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#a05a5a"))
+	topBarTitleStyle       = lipgloss.NewStyle().Foreground(ActiveColor).Bold(true)
+	topBarHeadingStyle     = lipgloss.NewStyle().Foreground(SubtleColor).Bold(true)
+	topBarSeparatorStyle   = lipgloss.NewStyle().Foreground(BorderColor)
+	topBarLabelStyle       = lipgloss.NewStyle().Foreground(ActiveColor)
+	topBarValueStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
+	topBarDimStyle         = lipgloss.NewStyle().Foreground(SubtleColor)
+	topBarActiveStyle      = lipgloss.NewStyle().Foreground(SuccessColor).Bold(true)
+	topBarKeyStyle         = lipgloss.NewStyle().Foreground(HighlightColor).Bold(true)
+	topBarAutoRefreshStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#a05a5a"))
 )
 
 func (m Model) visibleTopBarHeight() int {
-	if m.config.HideTopBar {
+	if m.config.TopBarHidden {
 		return 0
 	}
 	return topBarHeight
@@ -60,7 +60,7 @@ func (m Model) visibleTopBarHeight() int {
 // toggleTopBar shows or hides the topbar, remembering the choice in the
 // config so it survives restarts.
 func (m Model) toggleTopBar() (tea.Model, tea.Cmd) {
-	m.config.HideTopBar = !m.config.HideTopBar
+	m.config.TopBarHidden = !m.config.TopBarHidden
 	if err := m.config.Save(); err != nil {
 		statusCmd := m.setError("Error saving config", err)
 		return m, statusCmd
@@ -194,14 +194,14 @@ func (m Model) laneModeDescription(ado *config.AzureDevOpsConfig) string {
 	return label
 }
 
-// syncedLine turns a dull red while live reload is on.
+// syncedLine turns a dull red while auto-refresh is on.
 func (m Model) syncedLine() string {
-	return syncedLineFor(m.lastSyncTime, m.liveReload)
+	return syncedLineFor(m.lastSyncTime, m.config.AutoRefreshEnabled)
 }
 
 func syncedLineFor(lastSync time.Time, live bool) string {
 	if live {
-		return "🔄 " + topBarLiveReloadStyle.Render("Synced: "+describeSync(lastSync)+" · live")
+		return "🔄 " + topBarAutoRefreshStyle.Render("Synced: "+describeSync(lastSync)+" · live")
 	}
 	return topBarLine("🔄", "Synced", topBarValueStyle.Render(describeSync(lastSync)))
 }
@@ -425,7 +425,7 @@ var (
 	}
 	boardShortcuts = []shortcut{
 		{"e", "edit"}, {"d", "toggle done"}, {"x", "delete"}, {undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {visualModeKey, "select multiple"}, {"/", "search"},
-		{"r", "refresh"}, {"R", "live reload"}, {"T", "toggle topbar"}, {".", "minimize lane"}, {"ctrl+b", "boards"}, {"ctrl+n", "next recent board"},
+		{"r", "refresh"}, {"R", "auto-refresh"}, {"T", "toggle topbar"}, {".", "minimize lane"}, {"ctrl+b", "boards"}, {"ctrl+n", "next recent board"},
 		{"ctrl+m", "move board"}, {":", "command"}, {"?", "help"},
 	}
 	// adoCheckboxShortcuts lead the topbar on ADO cards so saving stays

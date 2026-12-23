@@ -11,7 +11,7 @@ const (
 	tempFileSuffix = ".tmp"
 )
 
-// WriteFileAtomic replaces path with data so readers (live reload, editors,
+// WriteFileAtomic replaces path with data so readers (auto-refresh, editors,
 // sync tools) only ever see the old or the new content, never a partial
 // write. The data goes to a hidden temp file in the same directory, is
 // fsynced, then renamed over path; the directory is fsynced so the rename
