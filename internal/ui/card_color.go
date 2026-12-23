@@ -61,13 +61,17 @@ func (m Model) startCardColorChord() (tea.Model, tea.Cmd) {
 }
 
 // cardColorPrompt lists each preset with its key so the chord's second key
-// doesn't have to be memorised.
+// doesn't have to be memorised, each diamond drawn in its preset's colour.
+// The text around the diamonds is styled too: a diamond's colour reset would
+// otherwise strip the status line's message colour from what follows it.
 func (m Model) cardColorPrompt() string {
 	parts := []string{cardColorClearKey + " clear"}
 	for i, cardColor := range m.config.SelectableCardColors() {
-		parts = append(parts, fmt.Sprintf("%d %s %s", firstCardColorNumber+i, cardColorGlyph, cardColor.Name))
+		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
+		parts = append(parts, statusLineMessageStyle.Render(fmt.Sprintf("%d ", firstCardColorNumber+i))+
+			glyph+statusLineMessageStyle.Render(" "+cardColor.Name))
 	}
-	return "Color: " + strings.Join(parts, "  ")
+	return statusLineMessageStyle.Render("Color: ") + strings.Join(parts, statusLineMessageStyle.Render("  "))
 }
 
 // handleCardColorChord completes a C chord. It reports false for keys that

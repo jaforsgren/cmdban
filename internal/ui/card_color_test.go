@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"cmdban/internal/config"
 	"cmdban/internal/task"
@@ -113,5 +114,21 @@ func TestCardColorShortcutShownOnlyOnMarkdownBoards(t *testing.T) {
 	}
 	if hasCardColor(adoTestModel(adoTestConfig())) {
 		t.Error("ADO board shortcuts should not include the card color chord")
+	}
+}
+
+func TestCardColorPromptDrawsEachDiamondInItsPresetColor(t *testing.T) {
+	previousProfile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(previousProfile) })
+	m, _ := newCardColorTestModel(t)
+
+	prompt := m.cardColorPrompt()
+
+	for _, cardColor := range m.config.SelectableCardColors() {
+		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
+		if !strings.Contains(prompt, glyph) {
+			t.Errorf("prompt has no %s diamond in %s", cardColor.Name, cardColor.Color)
+		}
 	}
 }
