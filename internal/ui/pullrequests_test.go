@@ -22,7 +22,7 @@ func testPRSummary() azuredevops.PullRequestSummary {
 
 func taskViewModel(t *testing.T) Model {
 	t.Helper()
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 	return m
 }
@@ -86,7 +86,7 @@ func TestLinkKeyOpensPickerForADOTask(t *testing.T) {
 }
 
 func TestLinkKeyOnLocalTaskShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}})
+	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday})
 	m.mode = ModeView
 
@@ -167,7 +167,7 @@ func TestFormatPRLinksListsRepositoryLinksUnderCardTitle(t *testing.T) {
 
 func TestYRFetchesLinkedPRLinksForADOCard(t *testing.T) {
 	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
-		m := adoTestModel(adoTestConfig())
+		m := adoTestModel(t, adoTestConfig())
 		m.mode = mode
 
 		got, _ := m.Update(keyMsgFor("y"))
@@ -180,7 +180,7 @@ func TestYRFetchesLinkedPRLinksForADOCard(t *testing.T) {
 }
 
 func TestYROnLocalTaskShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}})
+	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday})
 
 	m = pressKey(t, m, "y")
@@ -195,7 +195,7 @@ func TestPRLinksLoadedCopiesFormattedLinks(t *testing.T) {
 	copied := stubClipboard(t)
 	links := []azuredevops.PullRequestLink{{Repository: "api", URL: "https://example/api/pullrequest/1"}}
 
-	got, _ := adoTestModel(adoTestConfig()).Update(prLinksLoadedMsg{cardTitle: "Fix login", links: links})
+	got, _ := adoTestModel(t, adoTestConfig()).Update(prLinksLoadedMsg{cardTitle: "Fix login", links: links})
 
 	if len(*copied) != 1 || (*copied)[0] != formatPRLinks("Fix login", links) {
 		t.Fatalf("copied %v, want the formatted links", *copied)
@@ -208,7 +208,7 @@ func TestPRLinksLoadedCopiesFormattedLinks(t *testing.T) {
 func TestPRLinksLoadedWithoutPRsCopiesNothing(t *testing.T) {
 	copied := stubClipboard(t)
 
-	got, _ := adoTestModel(adoTestConfig()).Update(prLinksLoadedMsg{cardTitle: "Fix login"})
+	got, _ := adoTestModel(t, adoTestConfig()).Update(prLinksLoadedMsg{cardTitle: "Fix login"})
 
 	if len(*copied) != 0 || got.(Model).message != "No PRs linked to this work item" {
 		t.Fatalf("copied %v, message = %q; want nothing copied and an explanation", *copied, got.(Model).message)

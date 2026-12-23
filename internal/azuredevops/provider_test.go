@@ -13,7 +13,7 @@ func TestProviderReportsMissingPAT(t *testing.T) {
 	provider := NewProvider(
 		&config.AzureDevOpsConfig{PAT: patName},
 		func(string) (string, bool) { return "", false },
-		func(string) {},
+		func(string, ...any) {},
 	)
 
 	_, err := provider.Pull()

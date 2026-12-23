@@ -34,7 +34,7 @@ func TestNewSeparatorKeyCreatesDividerInActiveLane(t *testing.T) {
 }
 
 func TestNewSeparatorOnADOBoardShowsMessage(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), newSeparatorKey)
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), newSeparatorKey)
 
 	if !strings.Contains(m.message, "not supported") {
 		t.Errorf("message = %q", m.message)

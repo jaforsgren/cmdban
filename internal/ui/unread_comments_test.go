@@ -13,7 +13,7 @@ import (
 // read, then gives "Story one" a new comment.
 func unreadTestModel(t *testing.T) Model {
 	t.Helper()
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
 	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, tasks: allTasks(m)})
 	m = got.(Model)
@@ -86,7 +86,7 @@ func TestFiltersSectionListsUnreadCommentsKey(t *testing.T) {
 func TestUnreadCommentsInHiddenColumnsAreNotCounted(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.Boards[1].Columns[1].Hidden = true
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
 	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
 	hidden := &task.Task{ID: "2", Title: "Hidden story", Status: "review", ADOWorkItemType: "User Story", ADOItemID: 2}

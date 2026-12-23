@@ -118,6 +118,7 @@ type Model struct {
 	mode               Mode
 	inputAction        string
 	message            string
+	statusGeneration   int
 	gPressed           bool
 	yPressed           bool
 	cardColorPressed   bool
@@ -220,7 +221,7 @@ type commentsLoadedMsg struct {
 	comments   []azuredevops.Comment
 }
 
-func NewModel(cfg *config.Config) Model {
+func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 	ti := textinput.New()
 	ti.Placeholder = "Enter text..."
 	ti.CharLimit = 256
@@ -234,18 +235,17 @@ func NewModel(cfg *config.Config) Model {
 		patStore = &pat.Store{}
 	}
 
-	logs := applog.NewBuffer()
 	commentReads, err := loadCommentReads()
 	if err != nil {
-		logs.Error("Error loading comment read state: " + err.Error())
+		logs.LogError("Error loading comment read state", "", err)
 	}
 	mentionUsers, err := loadMentionCache()
 	if err != nil {
-		logs.Error("Error loading mention users: " + err.Error())
+		logs.LogError("Error loading mention users", "", err)
 	}
 	checkboxDrafts, err := loadCheckboxDrafts()
 	if err != nil {
-		logs.Error("Error loading checkbox drafts: " + err.Error())
+		logs.LogError("Error loading checkbox drafts", "", err)
 	}
 
 	return Model{
@@ -296,7 +296,7 @@ func (m Model) taskService() *app.TaskService {
 }
 
 func (m Model) adoProvider() *azuredevops.Provider {
-	return azuredevops.NewProvider(m.config.ActiveBoard().AzureDevOps, m.patStore.Get, m.logs.Info)
+	return azuredevops.NewProvider(m.config.ActiveBoard().AzureDevOps, m.patStore.Get, m.logs.Log)
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -336,6 +336,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case statusClockMsg:
 		return m, scheduleStatusClock()
 
+	case statusClearMsg:
+		return m.handleStatusClear(msg)
+
 	case taskSavedMsg:
 		return m, m.loadTasks()
 
@@ -343,9 +346,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case adoMoveFailedMsg:
-		m.message = "Move failed: " + msg.err.Error()
-		m.logs.Error(m.message)
-		return m, m.loadTasks()
+		statusCmd := m.setError("Move failed", msg.err)
+		return m, tea.Batch(statusCmd, m.loadTasks())
 
 	case adoOrgsDiscoveredMsg:
 		return m.handleADOOrgsDiscovered(msg.orgs)
@@ -394,12 +396,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case errMsg:
 		m.err = msg.err
-		m.message = "Error: " + msg.err.Error()
-		m.logs.Error(msg.err.Error())
 		m.commentsLoading = false
 		m.linkedPRsLoading = false
 		m.prPicker.loading = false
-		return m, nil
+		return m, m.setError("Error", msg.err)
 
 	case taskOrderSavedMsg:
 		return m, nil
@@ -894,16 +894,13 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, textinput.Blink
 		case "pat-token":
 			m.patStore.Set(m.pendingPATName, value)
-			if err := m.patStore.Save(); err != nil {
-				m.message = "Error saving PAT: " + err.Error()
-				m.logs.Error(m.message)
-			} else {
-				m.message = fmt.Sprintf("PAT %q saved", m.pendingPATName)
-			}
 			m.mode = ModePATManager
 			m.textInput.Reset()
 			m.textInput.EchoMode = textinput.EchoNormal
-			return m, nil
+			if err := m.patStore.Save(); err != nil {
+				return m, m.setError("Error saving PAT", err)
+			}
+			return m, m.setStatus(fmt.Sprintf("PAT %q saved", m.pendingPATName))
 		case "ado-url":
 			if value == "" {
 				m.mode = ModeADOSetup
@@ -1453,16 +1450,14 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.patSelectorIndex < len(pats) {
 			name := pats[m.patSelectorIndex].Name
 			m.patStore.Delete(name)
-			if err := m.patStore.Save(); err != nil {
-				m.message = "Error saving: " + err.Error()
-				m.logs.Error(m.message)
-			} else {
-				m.message = fmt.Sprintf("PAT %q deleted", name)
-			}
 			if m.patSelectorIndex >= len(m.patStore.PATs) {
 				m.patSelectorIndex = max(0, len(m.patStore.PATs)-1)
 			}
 			m.revealedPATIndex = -1
+			if err := m.patStore.Save(); err != nil {
+				return m, m.setError("Error saving", err)
+			}
+			return m, m.setStatus(fmt.Sprintf("PAT %q deleted", name))
 		}
 
 	case "esc", "q":
@@ -1562,18 +1557,17 @@ func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
 			if board := m.config.ActiveBoard(); board != nil {
 				board.Directory = parts[2]
 			}
-			if err := m.config.Save(); err != nil {
-				m.message = "Error saving config: " + err.Error()
-				m.logs.Error(m.message)
-			} else {
-				m.message = "Task directory set to: " + parts[2]
-				if err := m.config.EnsureTaskDirectory(); err != nil {
-					m.message = "Error creating directory: " + err.Error()
-					m.logs.Error(m.message)
-				}
-			}
 			m.mode = ModeNormal
-			return m, m.loadTasks()
+			if err := m.config.Save(); err != nil {
+				statusCmd := m.setError("Error saving config", err)
+				return m, tea.Batch(statusCmd, m.loadTasks())
+			}
+			if err := m.config.EnsureTaskDirectory(); err != nil {
+				statusCmd := m.setError("Error creating directory", err)
+				return m, tea.Batch(statusCmd, m.loadTasks())
+			}
+			statusCmd := m.setStatus("Task directory set to: " + parts[2])
+			return m, tea.Batch(statusCmd, m.loadTasks())
 		}
 		m.message = "Usage: settings dir <path>"
 
@@ -1635,14 +1629,14 @@ func (m Model) handleSettingsCommand(value string) (tea.Model, tea.Cmd) {
 	if board := m.config.ActiveBoard(); board != nil {
 		board.Directory = value
 	}
-	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-	} else {
-		m.message = "Task directory set to: " + value
-	}
 	m.mode = ModeNormal
-	return m, m.loadTasks()
+	var statusCmd tea.Cmd
+	if err := m.config.Save(); err != nil {
+		statusCmd = m.setError("Error saving config", err)
+	} else {
+		statusCmd = m.setStatus("Task directory set to: " + value)
+	}
+	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) startNewTaskInput(action, placeholder string) (tea.Model, tea.Cmd) {
@@ -1785,9 +1779,8 @@ func (m Model) openInEditor(filePath string) tea.Cmd {
 func (m Model) openADOEditor(t *task.Task) (tea.Model, tea.Cmd) {
 	tmpPath, err := writeADOEditTempFile(t)
 	if err != nil {
-		m.message = "Error creating temp file: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error creating temp file", err)
+		return m, cmd
 	}
 
 	c := editorCommand(tmpPath)
@@ -1830,16 +1823,14 @@ func (m Model) handleADOEditorFinished(msg adoEditorFinishedMsg) (tea.Model, tea
 	defer os.Remove(msg.tempPath)
 
 	if msg.execErr != nil {
-		m.message = "Editor error: " + msg.execErr.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Editor error", msg.execErr)
+		return m, cmd
 	}
 
 	title, description, err := readADOEditTempFile(msg.tempPath)
 	if err != nil {
-		m.message = "Error reading temp file: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error reading temp file", err)
+		return m, cmd
 	}
 
 	title = strings.TrimSpace(title)
@@ -1893,9 +1884,8 @@ func (m Model) copyURL(url string) (tea.Model, tea.Cmd) {
 
 func (m Model) copyToClipboard(text, successMessage string) (tea.Model, tea.Cmd) {
 	if err := writeClipboard(text); err != nil {
-		m.message = "Failed to copy to clipboard: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Failed to copy to clipboard", err)
+		return m, cmd
 	}
 	m.message = successMessage
 	return m, nil
@@ -1912,9 +1902,8 @@ func (m Model) openBoardURL() (tea.Model, tea.Cmd) {
 
 func (m Model) openURL(url string) (tea.Model, tea.Cmd) {
 	if err := openInBrowser(url); err != nil {
-		m.message = "Failed to open URL: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Failed to open URL", err)
+		return m, cmd
 	}
 	m.message = "Opened " + url
 	return m, nil
@@ -1969,9 +1958,8 @@ func (m Model) openConfigInEditor() tea.Cmd {
 func (m Model) reloadConfig() (tea.Model, tea.Cmd) {
 	newConfig, err := config.Load()
 	if err != nil {
-		m.message = "Error reloading config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error reloading config", err)
+		return m, cmd
 	}
 	m.config = newConfig
 	m.message = "Config reloaded"
@@ -3078,14 +3066,12 @@ func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 	board.Name = name
 	m.mode = ModeBoardSelector
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
-		m.message = "Error renaming board: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error renaming board", err)
+		return m, cmd
 	}
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.message = fmt.Sprintf("Renamed board %q to %q", m.promptedBoard.name, name)
 	return m, nil
@@ -3096,14 +3082,12 @@ func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 func (m Model) toggleBoardDisabled(index int) (tea.Model, tea.Cmd) {
 	disabled, err := m.config.ToggleBoardDisabledAt(index)
 	if err != nil {
-		m.message = "Error toggling board: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error toggling board", err)
+		return m, cmd
 	}
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	state := "Enabled"
 	if disabled {
@@ -3128,39 +3112,35 @@ func (m Model) saveLocalBoardEdit(name, directory string) (tea.Model, tea.Cmd) {
 	board.Name = name
 	board.Directory = directory
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
-		m.message = "Error updating board: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error updating board", err)
+		return m, cmd
 	}
 	return m.saveAndOpenLocalBoard(name)
 }
 
 func (m Model) createBoard(name, directory string) (tea.Model, tea.Cmd) {
 	if err := m.config.AddBoard(name, directory); err != nil {
-		m.message = "Error adding board: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error adding board", err)
+		return m, cmd
 	}
 	return m.saveAndOpenLocalBoard(name)
 }
 
 func (m Model) saveAndOpenLocalBoard(name string) (tea.Model, tea.Cmd) {
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	updated, cmd := m.switchBoard(name)
 	// The directory is created after switching, since it belongs to the
 	// active board.
 	if err := m.config.EnsureTaskDirectory(); err != nil {
 		switched := updated.(Model)
-		switched.message = "Error creating directory: " + err.Error()
-		switched.logs.Error(switched.message)
-		return switched, cmd
+		statusCmd := switched.setError("Error creating directory", err)
+		return switched, tea.Batch(cmd, statusCmd)
 	}
 	return updated, cmd
 }
@@ -3185,10 +3165,9 @@ func (m Model) cycleRecentBoard() (tea.Model, tea.Cmd) {
 func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.config.CurrentBoard = name
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0

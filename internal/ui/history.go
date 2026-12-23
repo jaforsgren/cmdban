@@ -54,8 +54,8 @@ func (m Model) handleHistoryApplied(msg historyAppliedMsg) (tea.Model, tea.Cmd) 
 		m.message = nothingToRedoMessage
 		return m, nil
 	case msg.err != nil:
-		m.message = fmt.Sprintf("%s failed for %s: %s", msg.verb, msg.label, msg.err)
-		m.logs.Error(m.message)
+		statusCmd := m.setError(fmt.Sprintf("%s failed for %s", msg.verb, msg.label), msg.err)
+		return m, tea.Batch(statusCmd, m.loadTasks())
 	default:
 		m.message = fmt.Sprintf("%s: %s", msg.verb, msg.label)
 	}
@@ -65,7 +65,7 @@ func (m Model) handleHistoryApplied(msg historyAppliedMsg) (tea.Model, tea.Cmd) 
 func (m Model) handleEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 	if msg.contentBefore != nil {
 		if err := m.taskService().RecordFileEdit(msg.filePath, msg.contentBefore); err != nil {
-			m.logs.Error("Error recording edit for undo: " + err.Error())
+			m.logs.LogError("Error recording edit for undo", msg.filePath, err)
 		}
 	}
 	return m, m.loadTasks()

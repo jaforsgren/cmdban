@@ -51,12 +51,12 @@ func TestBoardSelectorRendersEnabledCheckboxes(t *testing.T) {
 }
 
 func TestMoveBoardTargetsSkipDisabledBoards(t *testing.T) {
-	m := NewModel(&config.Config{
+	m := newTestModel(t, withConfig(&config.Config{
 		CurrentBoard: "local",
 		Boards: []config.Board{
 			{Name: "local"}, {Name: "off", Disabled: true}, {Name: "on"},
 		},
-	})
+	}))
 
 	targets := m.moveBoardTargets()
 	if len(targets) != 1 || targets[0].Name != "on" {

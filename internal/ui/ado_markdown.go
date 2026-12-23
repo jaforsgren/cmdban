@@ -58,8 +58,7 @@ func (m Model) handleADOMarkdownReady(msg adoMarkdownReadyMsg) (tea.Model, tea.C
 func (m Model) handleADOMarkdownClosed(msg adoMarkdownClosedMsg) (tea.Model, tea.Cmd) {
 	os.Remove(msg.path)
 	if msg.execErr != nil {
-		m.message = "Editor error: " + msg.execErr.Error()
-		m.logs.Error(m.message)
+		return m, m.setError("Editor error", msg.execErr)
 	}
 	return m, nil
 }

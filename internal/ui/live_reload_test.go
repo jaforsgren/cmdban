@@ -6,7 +6,7 @@ import (
 )
 
 func TestLiveReloadIsOffByDefaultAndRToggles(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	if m.liveReload {
 		t.Fatal("liveReload = true by default, want false")
 	}
@@ -24,7 +24,7 @@ func TestLiveReloadIsOffByDefaultAndRToggles(t *testing.T) {
 }
 
 func TestLiveReloadTickSyncsOnlyForCurrentLoop(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "R")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "R")
 
 	if _, cmd := m.Update(liveReloadTickMsg{generation: m.liveReloadGeneration}); cmd == nil {
 		t.Fatal("current tick returned no command, want a sync and the next tick")
@@ -40,7 +40,7 @@ func TestLiveReloadTickSyncsOnlyForCurrentLoop(t *testing.T) {
 }
 
 func TestSyncedLineMarksLiveReload(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	if strings.Contains(m.syncedLine(), "live") {
 		t.Fatal("synced line mentions live reload while off")
 	}
@@ -56,7 +56,7 @@ func TestSyncedLineMarksLiveReload(t *testing.T) {
 }
 
 func TestBackgroundSyncKeepsFooterMessage(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.message = "Linked PR #20"
 
 	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, background: true})

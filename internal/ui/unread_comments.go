@@ -64,6 +64,6 @@ func (m Model) markCommentsRead(workItemID, commentCount int) {
 // interrupting the user over.
 func (m Model) saveCommentReads() {
 	if err := m.commentReads.Save(); err != nil {
-		m.logs.Error("Error saving comment read state: " + err.Error())
+		m.logs.LogError("Error saving comment read state", "", err)
 	}
 }

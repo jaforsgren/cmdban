@@ -21,7 +21,7 @@ func newHistoryTestModel(t *testing.T) (Model, *task.Task) {
 		CurrentBoard: historyTestBoard,
 		Boards:       []config.Board{{Name: historyTestBoard, Directory: t.TempDir()}},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	created, err := m.taskService().Create(historyTestTitle, "", m.board.Lanes[0])
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -70,7 +70,7 @@ func TestUndoKeyRevertsAndCtrlRReapplies(t *testing.T) {
 }
 
 func TestUndoWithEmptyHistoryReportsIt(t *testing.T) {
-	m := NewModel(&config.Config{CurrentBoard: historyTestBoard})
+	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: historyTestBoard}))
 
 	m = pressHistoryKey(t, m, keyMsgFor(undoKey))
 

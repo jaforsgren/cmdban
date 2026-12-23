@@ -62,8 +62,7 @@ func (m Model) visibleTopBarHeight() int {
 func (m Model) toggleTopBar() (tea.Model, tea.Cmd) {
 	m.config.HideTopBar = !m.config.HideTopBar
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
+		return m, m.setError("Error saving config", err)
 	}
 	return m, nil
 }

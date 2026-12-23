@@ -39,10 +39,10 @@ func (p *Provider) Pull() ([]*task.Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.logSync(fmt.Sprintf(
+	p.logSync(
 		"ADO sync %s/%s/%s source=%s iteration=%q: fetched %d, showing %d",
 		p.config.Org, p.config.Project, p.config.Team, diag.Source, diag.IterationPath, diag.FetchedCount, diag.ReturnedCount,
-	))
+	)
 	return tasks, nil
 }
 

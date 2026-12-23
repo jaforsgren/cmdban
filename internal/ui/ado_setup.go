@@ -391,16 +391,14 @@ func (m Model) saveADOBoard(boardName string) (tea.Model, tea.Cmd) {
 	}
 	board := adoBoardFromSetup(setup, boardName, existing)
 	if err := m.storeADOBoard(board); err != nil {
-		m.message = "Error saving board: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error saving board", err)
+		return m, cmd
 	}
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
 		m.mode = ModeNormal
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	return m.switchBoard(boardName)
 }
@@ -637,7 +635,7 @@ func (m Model) handleADOOrgsDiscovered(orgs []string) (tea.Model, tea.Cmd) {
 func (m Model) handleADOOrgsDiscoveryFailed(err error) (tea.Model, tea.Cmd) {
 	m.adoSetup.loading = false
 	m.adoSetup.loadError = "Could not fetch organisations: " + err.Error()
-	m.logs.Error(m.adoSetup.loadError)
+	m.logs.LogError("Could not fetch organisations", "", err)
 	m.adoSetup.step = adoSetupStepSelectOrg
 	m.mode = ModeInput
 	m.inputAction = "ado-org-name"
@@ -674,23 +672,20 @@ func (m Model) refreshADOBoardLayout(boardLevel string) (tea.Model, tea.Cmd) {
 	}
 }
 
+const columnSyncFailedOp = "Column sync failed"
+
 func (m Model) handleADOBoardLayoutFetched(msg adoBoardLayoutFetchedMsg) (tea.Model, tea.Cmd) {
 	if len(msg.detail.Columns) == 0 {
-		m.message = fmt.Sprintf("ADO board %q has no columns", msg.detail.Name)
-		m.logs.Error(m.message)
-		return m, nil
+		return m, m.setError(columnSyncFailedOp, fmt.Errorf("ADO board %q has no columns", msg.detail.Name))
 	}
 	board := m.config.BoardByName(msg.boardName)
 	if board == nil || board.AzureDevOps == nil {
-		m.message = fmt.Sprintf("Board %q no longer exists", msg.boardName)
-		m.logs.Error(m.message)
-		return m, nil
+		return m, m.setError(columnSyncFailedOp, fmt.Errorf("board %q no longer exists", msg.boardName))
 	}
 	azuredevops.ApplyBoardLayout(board, msg.detail)
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.message = fmt.Sprintf("Columns synced from ADO board %q", msg.detail.Name)
 	return m, m.loadTasks()

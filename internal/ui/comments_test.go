@@ -32,7 +32,7 @@ func withLoadedComments(m Model, comments []azuredevops.Comment) Model {
 }
 
 func TestCommentsKeyOpensViewAndReturnsToPreviousMode(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 
 	m = pressKey(t, m, "c")
@@ -50,7 +50,7 @@ func TestCommentsKeyOpensViewAndReturnsToPreviousMode(t *testing.T) {
 }
 
 func TestCommentsKeyOnLocalBoardShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}})
+	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday})
 
 	m = pressKey(t, m, "c")
@@ -61,7 +61,7 @@ func TestCommentsKeyOnLocalBoardShowsMessage(t *testing.T) {
 }
 
 func TestCommentsLoadedForOtherWorkItemIsIgnored(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "c")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "c")
 
 	got, _ := m.Update(commentsLoadedMsg{workItemID: m.commentsWorkItemID + 1, comments: testComments(1)})
 	m = got.(Model)
@@ -72,7 +72,7 @@ func TestCommentsLoadedForOtherWorkItemIsIgnored(t *testing.T) {
 }
 
 func TestCommentsViewScrollIsClamped(t *testing.T) {
-	m := withLoadedComments(pressKey(t, adoTestModel(adoTestConfig()), "c"), testComments(20))
+	m := withLoadedComments(pressKey(t, adoTestModel(t, adoTestConfig()), "c"), testComments(20))
 
 	m = pressKey(t, m, "G")
 	maxScroll := m.maxCommentsScroll(m.width, m.bodyHeight())
@@ -86,7 +86,7 @@ func TestCommentsViewScrollIsClamped(t *testing.T) {
 }
 
 func TestTabInTaskViewTogglesCommentsPane(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
@@ -105,7 +105,7 @@ func TestTabInTaskViewTogglesCommentsPane(t *testing.T) {
 }
 
 func TestLeavingTaskViewClosesCommentsPane(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 	m.viewCommentsPane = true
 
@@ -117,7 +117,7 @@ func TestLeavingTaskViewClosesCommentsPane(t *testing.T) {
 }
 
 func TestCommentsPaneScrollKeysAreClamped(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = withLoadedComments(got.(Model), testComments(20))
@@ -133,7 +133,7 @@ func TestCommentsPaneScrollKeysAreClamped(t *testing.T) {
 }
 
 func TestCommentLinesWrapToWidth(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.comments = testComments(2)
 	const width = 40
 
@@ -145,7 +145,7 @@ func TestCommentLinesWrapToWidth(t *testing.T) {
 }
 
 func TestTopBarShowsSelectedCardCommentCount(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.selectedTask().ADOCommentCount = 5
 
 	if bar := m.renderTopBar(); !strings.Contains(bar, "Comments: 5") {
@@ -158,7 +158,7 @@ func TestLocalTaskViewFillsTerminalHeight(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Repeat("line\n", 200)), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	m := NewModel(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}})
+	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.width, m.height = testWidth, testHeight
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday, FilePath: path})
 	m.mode = ModeView
@@ -184,7 +184,7 @@ func finishedCommentEditor(t *testing.T, content string) commentEditorFinishedMs
 }
 
 func TestAddKeyInCommentsViewOpensEditor(t *testing.T) {
-	m := withLoadedComments(pressKey(t, adoTestModel(adoTestConfig()), "c"), nil)
+	m := withLoadedComments(pressKey(t, adoTestModel(t, adoTestConfig()), "c"), nil)
 
 	_, cmd := m.Update(keyMsgFor("a"))
 
@@ -194,7 +194,7 @@ func TestAddKeyInCommentsViewOpensEditor(t *testing.T) {
 }
 
 func TestCommentEditorFinishedWithEmptyFileDiscards(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	msg := finishedCommentEditor(t, "  \n\n")
 
 	got, cmd := m.Update(msg)
@@ -211,7 +211,7 @@ func TestCommentEditorFinishedWithEmptyFileDiscards(t *testing.T) {
 }
 
 func TestCommentEditorFinishedWithContentPosts(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	_, cmd := m.Update(finishedCommentEditor(t, "**Looks good**\n"))
 
 	if cmd == nil {
@@ -220,19 +220,19 @@ func TestCommentEditorFinishedWithContentPosts(t *testing.T) {
 }
 
 func TestCommentEditorErrorPostsNothing(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	msg := finishedCommentEditor(t, "text")
 	msg.execErr = errBoom
 
-	got, cmd := m.Update(msg)
+	got, _ := m.Update(msg)
 
-	if cmd != nil || got.(Model).message == "" {
-		t.Fatalf("editor error: cmd = %v, message = %q; want no post and an explanation", cmd, got.(Model).message)
+	if message := got.(Model).message; !strings.HasPrefix(message, "Editor error") {
+		t.Fatalf("message = %q; want the editor error instead of posting", message)
 	}
 }
 
 func TestCommentAddedReloadsOpenComments(t *testing.T) {
-	m := withLoadedComments(pressKey(t, adoTestModel(adoTestConfig()), "c"), testComments(1))
+	m := withLoadedComments(pressKey(t, adoTestModel(t, adoTestConfig()), "c"), testComments(1))
 
 	got, cmd := m.Update(commentAddedMsg{workItemID: m.commentsWorkItemID})
 	m = got.(Model)
@@ -247,7 +247,7 @@ func TestCommentAddedReloadsOpenComments(t *testing.T) {
 }
 
 func TestCommentAddedForOtherWorkItemBumpsItsCount(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.commentsWorkItemID = 1
 
 	got, cmd := m.Update(commentAddedMsg{workItemID: 2})

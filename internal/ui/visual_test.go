@@ -18,7 +18,7 @@ func newVisualModel(t *testing.T, titles ...string) (Model, []*task.Task) {
 		CurrentBoard: visualTestBoard,
 		Boards:       []config.Board{{Name: visualTestBoard, Directory: t.TempDir()}},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = 120, 40
 	var tasks []*task.Task
 	for _, title := range titles {

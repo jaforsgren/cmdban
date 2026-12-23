@@ -10,10 +10,15 @@ import (
 	"github.com/jaforsgren/cmdban/internal/applog"
 )
 
-const logsVisibleRows = 15
+const (
+	logsVisibleRows    = 15
+	logsDialogWidth    = 100
+	logTimestampFormat = "15:04:05"
+	logLevelWidth      = 5
+)
 
 func (m Model) handleLogsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	count := len(m.logs.Entries())
+	count := len(m.logs.GetLogs())
 
 	switch msg.String() {
 	case "j", "down":
@@ -39,11 +44,11 @@ func (m Model) handleLogsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // renderLogs shows buffered log entries newest-first, most recent at top.
 func (m Model) renderLogs() string {
-	entries := m.logs.Entries()
+	entries := m.logs.GetLogs()
 
 	var rows []string
 	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(HighlightColor).Render(
-		fmt.Sprintf("  Logs (%d/%d)  ", len(entries), applog.Capacity),
+		fmt.Sprintf("  Logs (%d/%d)  ", len(entries), applog.Capacity()),
 	))
 	rows = append(rows, lipgloss.NewStyle().Foreground(SubtleColor).Render(
 		"  j/k: scroll  g/G: top/bottom  x/c: clear  esc: close",
@@ -61,18 +66,22 @@ func (m Model) renderLogs() string {
 	}
 
 	content := lipgloss.JoinVertical(lipgloss.Left, rows...)
-	return DialogStyle.Width(100).Render(content)
+	return DialogStyle.Width(logsDialogWidth).Render(content)
 }
 
-func renderLogEntry(e applog.Entry) string {
-	levelStyle := lipgloss.NewStyle().Foreground(SubtleColor)
-	if e.Level == applog.LevelError {
-		levelStyle = lipgloss.NewStyle().Foreground(WarningColor)
+// logLevelStyle colours an entry's level and message so errors stand out from routine info.
+func logLevelStyle(level applog.Level) lipgloss.Style {
+	if level == applog.LevelError {
+		return lipgloss.NewStyle().Foreground(WarningColor)
 	}
+	return lipgloss.NewStyle().Foreground(TextColor)
+}
 
-	timestamp := lipgloss.NewStyle().Foreground(SubtleColor).Render(e.Time.Format("15:04:05"))
-	level := levelStyle.Bold(true).Render(fmt.Sprintf("%-5s", e.Level))
-	message := strings.ReplaceAll(e.Message, "\n", " ")
+func renderLogEntry(e applog.LogEntry) string {
+	style := logLevelStyle(e.Level)
+	timestamp := lipgloss.NewStyle().Foreground(SubtleColor).Render(e.Timestamp.Format(logTimestampFormat))
+	level := style.Bold(true).Render(fmt.Sprintf("%-*s", logLevelWidth, e.Level))
+	message := style.Render(strings.ReplaceAll(e.Message, "\n", " "))
 
 	return fmt.Sprintf("  %s  %s  %s", timestamp, level, message)
 }

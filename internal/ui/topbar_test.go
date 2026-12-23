@@ -52,8 +52,9 @@ func savableConfig(t *testing.T, cfg *config.Config) *config.Config {
 	return loaded
 }
 
-func adoTestModel(cfg *config.Config) Model {
-	m := NewModel(cfg)
+func adoTestModel(t *testing.T, cfg *config.Config) Model {
+	t.Helper()
+	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
 	m.board.AddTask(&task.Task{ID: "1", Title: "Bug one", Status: "todo", ADOWorkItemType: "Bug", ADOItemID: 1})
 	m.board.AddTask(&task.Task{ID: "2", Title: "Story one", Status: "review", ADOWorkItemType: "User Story", ADOItemID: 2})
@@ -69,7 +70,7 @@ func pressKey(t *testing.T, m Model, k string) Model {
 }
 
 func TestWorkItemTypesUsePreferredOrderThenAlphabetical(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	want := []string{"User Story", "Bug", "Task", "Risk"}
 	if got := m.workItemTypes(); !slices.Equal(got, want) {
@@ -89,7 +90,7 @@ func shownTitles(m Model) []string {
 }
 
 func TestDefaultTypeViewShowsStoriesAndBugs(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	if got, want := shownTitles(m), []string{"Bug one", "Story one"}; !slices.Equal(got, want) {
 		t.Fatalf("shown = %v, want %v", got, want)
@@ -100,7 +101,7 @@ func TestDefaultTypeViewShowsStoriesAndBugs(t *testing.T) {
 }
 
 func TestDefaultTypeViewShowsEverythingWithoutStoriesOrBugs(t *testing.T) {
-	m := NewModel(adoTestConfig())
+	m := newTestModel(t, withConfig(adoTestConfig()))
 	m.board.AddTask(&task.Task{ID: "1", Title: "Epic one", Status: "todo", ADOWorkItemType: "Epic", ADOItemID: 1})
 
 	if got := shownTitles(m); !slices.Equal(got, []string{"Epic one"}) {
@@ -109,7 +110,7 @@ func TestDefaultTypeViewShowsEverythingWithoutStoriesOrBugs(t *testing.T) {
 }
 
 func TestTypeFilterKeysSelectSingleAllAndDefault(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "3")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "3")
 	if got := shownTitles(m); !slices.Equal(got, []string{"Task one"}) {
 		t.Fatalf("key 3 shown = %v, want only the Task", got)
 	}
@@ -126,7 +127,7 @@ func TestTypeFilterKeysSelectSingleAllAndDefault(t *testing.T) {
 }
 
 func TestTypeFilterKeyBeyondTypesShowsMessage(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "7")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "7")
 
 	if m.typeFilter.kind != typeFilterDefault || m.message == "" {
 		t.Fatalf("typeFilter = %+v, message = %q; want the default view and an explanation", m.typeFilter, m.message)
@@ -136,7 +137,7 @@ func TestTypeFilterKeyBeyondTypesShowsMessage(t *testing.T) {
 func TestTypeFilterKeyOnLocalBoardShowsMessage(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.CurrentBoard = "local"
-	m := pressKey(t, adoTestModel(cfg), "1")
+	m := pressKey(t, adoTestModel(t, cfg), "1")
 
 	if m.typeFilter.kind != typeFilterDefault || m.message == "" {
 		t.Fatalf("typeFilter = %+v, message = %q; want no filter and an explanation", m.typeFilter, m.message)
@@ -144,7 +145,7 @@ func TestTypeFilterKeyOnLocalBoardShowsMessage(t *testing.T) {
 }
 
 func TestEscapeClearsTypeAndSearchFilters(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.typeFilter = typeFilter{kind: typeFilterSingle, workItemType: "Bug"}
 	m.searchFilter = "one"
 
@@ -157,7 +158,7 @@ func TestEscapeClearsTypeAndSearchFilters(t *testing.T) {
 }
 
 func TestCardsShowTypeGlyphOnlyForADOItems(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	bug := m.renderTask(m.board.Tasks["todo"][0], false, 40, "")
 	if !strings.Contains(bug, typeGlyphs["Bug"].symbol) {
@@ -173,7 +174,7 @@ func TestCardsShowTypeGlyphOnlyForADOItems(t *testing.T) {
 }
 
 func TestToggleLaneModeSwitchesToStateLanes(t *testing.T) {
-	m := adoTestModel(savableConfig(t, adoTestConfig()))
+	m := adoTestModel(t, savableConfig(t, adoTestConfig()))
 
 	m = pressKey(t, m, "v")
 
@@ -186,7 +187,7 @@ func TestToggleLaneModeSwitchesToStateLanes(t *testing.T) {
 func TestToggleLaneModeWithoutBoardColumnsShowsMessage(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.Boards[1].AzureDevOps.BoardColumnField = ""
-	m := pressKey(t, adoTestModel(cfg), "v")
+	m := pressKey(t, adoTestModel(t, cfg), "v")
 
 	if m.message == "" {
 		t.Fatal("message = empty, want a hint to run :adocolumns")
@@ -194,7 +195,7 @@ func TestToggleLaneModeWithoutBoardColumnsShowsMessage(t *testing.T) {
 }
 
 func TestTopBarKeepsFixedHeightAndShowsSections(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	bar := m.renderTopBar()
 
@@ -211,7 +212,7 @@ func TestTopBarKeepsFixedHeightAndShowsSections(t *testing.T) {
 func TestTopBarOmitsFiltersOnLocalBoard(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.CurrentBoard = "local"
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 
 	if bar := m.renderTopBar(); strings.Contains(bar, "FILTERS") {
 		t.Fatalf("local board topbar should not show FILTERS:\n%s", bar)
@@ -219,7 +220,7 @@ func TestTopBarOmitsFiltersOnLocalBoard(t *testing.T) {
 }
 
 func TestViewFillsTerminalHeight(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	if got := lipgloss.Height(m.View()); got != testHeight {
 		t.Fatalf("View() height = %d, want %d", got, testHeight)
@@ -231,18 +232,18 @@ func TestContextualShortcutsIncludeADOKeysOnlyOnADOBoards(t *testing.T) {
 		return slices.ContainsFunc(shortcuts, func(s shortcut) bool { return s.key == "b" })
 	}
 
-	if !hasNewBug(adoTestModel(adoTestConfig()).contextualShortcuts()) {
+	if !hasNewBug(adoTestModel(t, adoTestConfig()).contextualShortcuts()) {
 		t.Fatal("ADO board shortcuts should include new bug")
 	}
 	cfg := adoTestConfig()
 	cfg.CurrentBoard = "local"
-	if hasNewBug(adoTestModel(cfg).contextualShortcuts()) {
+	if hasNewBug(adoTestModel(t, cfg).contextualShortcuts()) {
 		t.Fatal("local board shortcuts should not include new bug")
 	}
 }
 
 func TestHelpListsShortcutsAndCommandsAndScrollIsClamped(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "?")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "?")
 	if m.mode != ModeHelp {
 		t.Fatalf("mode = %v, want ModeHelp", m.mode)
 	}
@@ -272,7 +273,7 @@ func TestHelpListsShortcutsAndCommandsAndScrollIsClamped(t *testing.T) {
 func TestCycleRecentBoardKeepsRecentOrder(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.RecentBoards = []string{"sprint", "local"}
-	m := adoTestModel(savableConfig(t, cfg))
+	m := adoTestModel(t, savableConfig(t, cfg))
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlN})
 	m = got.(Model)
@@ -288,7 +289,7 @@ func TestCycleRecentBoardKeepsRecentOrder(t *testing.T) {
 func TestLoadForPreviousBoardIsDroppedAfterSwitching(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.RecentBoards = []string{"sprint", "local"}
-	m := adoTestModel(savableConfig(t, cfg))
+	m := adoTestModel(t, savableConfig(t, cfg))
 	sprintTasks := allTasks(m)
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlN})
@@ -307,7 +308,7 @@ func TestLoadForPreviousBoardIsDroppedAfterSwitching(t *testing.T) {
 func TestSwitchBoardMovesBoardToFrontOfRecent(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.RecentBoards = []string{"sprint"}
-	m := adoTestModel(savableConfig(t, cfg))
+	m := adoTestModel(t, savableConfig(t, cfg))
 
 	got, _ := m.switchBoard("local")
 	m = got.(Model)
@@ -318,7 +319,7 @@ func TestSwitchBoardMovesBoardToFrontOfRecent(t *testing.T) {
 }
 
 func TestNewTaskLaneOnADOBoardIsFirstColumn(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.activeLane = 1
 
 	if got := m.newTaskLane(); got != "todo" {
@@ -327,7 +328,7 @@ func TestNewTaskLaneOnADOBoardIsFirstColumn(t *testing.T) {
 }
 
 func TestNewTaskLaneOnLocalBoardIsActiveLane(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.activeLane = 1
 
 	if got := m.newTaskLane(); got != m.board.Lanes[1] {
@@ -336,7 +337,7 @@ func TestNewTaskLaneOnLocalBoardIsActiveLane(t *testing.T) {
 }
 
 func TestDoneToggleTargetOnADOBoardUsesOuterColumns(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	if got := m.doneToggleTarget(&task.Task{Status: "todo"}); got != "review" {
 		t.Fatalf("doneToggleTarget(todo) = %q, want last column %q", got, "review")
@@ -347,7 +348,7 @@ func TestDoneToggleTargetOnADOBoardUsesOuterColumns(t *testing.T) {
 }
 
 func TestADOMoveFailureReportsAndReloads(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	got, cmd := m.Update(adoMoveFailedMsg{err: errBoom})
 
@@ -360,7 +361,7 @@ func TestADOMoveFailureReportsAndReloads(t *testing.T) {
 }
 
 func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "L")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "L")
 
 	if m.mode != ModeConfirm || m.board.Tasks["todo"][0].ID != "1" {
 		t.Fatalf("mode = %v; want a confirmation prompt with the task not yet moved", m.mode)
@@ -381,7 +382,7 @@ func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
 }
 
 func TestDecliningADOMoveLeavesTaskAndReturnsToView(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeView
 
 	m = pressKey(t, m, "L")
@@ -397,7 +398,7 @@ func TestDecliningADOMoveLeavesTaskAndReturnsToView(t *testing.T) {
 }
 
 func TestToggleDoneOnADOBoardAsksForConfirmation(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "d")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "d")
 
 	if m.mode != ModeConfirm || m.pendingMove.lane != "review" {
 		t.Fatalf("mode = %v, pending = %+v; want confirmation for the last column", m.mode, m.pendingMove)
@@ -405,7 +406,7 @@ func TestToggleDoneOnADOBoardAsksForConfirmation(t *testing.T) {
 }
 
 func TestMovingLocalTaskDoesNotAskForConfirmation(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: m.board.Lanes[0], FilePath: t.TempDir() + "/local.md"})
 
 	got, cmd := m.Update(keyMsgFor("L"))
@@ -417,7 +418,7 @@ func TestMovingLocalTaskDoesNotAskForConfirmation(t *testing.T) {
 }
 
 func TestBugKeyOnADOBoardPromptsForBugTitle(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "b")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "b")
 
 	if m.mode != ModeInput || m.inputAction != inputActionNewBug {
 		t.Fatalf("mode = %v, inputAction = %q; want bug title input", m.mode, m.inputAction)
@@ -427,7 +428,7 @@ func TestBugKeyOnADOBoardPromptsForBugTitle(t *testing.T) {
 func TestBugKeyOnLocalBoardShowsMessage(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.CurrentBoard = "local"
-	m := pressKey(t, adoTestModel(cfg), "b")
+	m := pressKey(t, adoTestModel(t, cfg), "b")
 
 	if m.mode != ModeNormal || m.message == "" {
 		t.Fatalf("mode = %v, message = %q; want to stay put with an explanation", m.mode, m.message)
@@ -435,7 +436,7 @@ func TestBugKeyOnLocalBoardShowsMessage(t *testing.T) {
 }
 
 func TestSubmittingBugTitleCreatesBug(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "b")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "b")
 	m.textInput.SetValue("Crash on save")
 
 	got, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -451,7 +452,7 @@ func TestSubmittingBugTitleCreatesBug(t *testing.T) {
 
 func TestDefaultWorkItemTypeOnADOBoard(t *testing.T) {
 	cfg := adoTestConfig()
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 	if got := m.defaultWorkItemType(); got != "User Story" {
 		t.Fatalf("defaultWorkItemType() = %q, want %q", got, "User Story")
 	}
@@ -463,7 +464,7 @@ func TestDefaultWorkItemTypeOnADOBoard(t *testing.T) {
 }
 
 func TestToggleTopBarHidesAndPersists(t *testing.T) {
-	m := adoTestModel(savableConfig(t, adoTestConfig()))
+	m := adoTestModel(t, savableConfig(t, adoTestConfig()))
 
 	m = pressKey(t, m, "T")
 	view := m.View()
@@ -485,7 +486,7 @@ func TestToggleTopBarHidesAndPersists(t *testing.T) {
 }
 
 func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
-	m := adoTestModel(savableConfig(t, adoTestConfig()))
+	m := adoTestModel(t, savableConfig(t, adoTestConfig()))
 	m.mode = ModeView
 	m.viewCommentsPane = true
 
@@ -508,7 +509,7 @@ func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 func TestUnassignedToggleOnAssignedToMeBoard(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.Boards[1].AzureDevOps.AssignedToMe = true
-	m := adoTestModel(savableConfig(t, cfg))
+	m := adoTestModel(t, savableConfig(t, cfg))
 
 	got, cmd := m.Update(keyMsgFor("U"))
 	m = got.(Model)
@@ -531,7 +532,7 @@ func TestUnassignedToggleOnAssignedToMeBoard(t *testing.T) {
 }
 
 func TestUnassignedToggleOnOtherBoardsShowsMessage(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), "U")
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), "U")
 
 	if m.config.ActiveBoard().AzureDevOps.IncludeUnassigned || m.message == "" {
 		t.Fatalf("IncludeUnassigned = %v, message = %q; want no change and an explanation", m.config.ActiveBoard().AzureDevOps.IncludeUnassigned, m.message)
@@ -539,7 +540,7 @@ func TestUnassignedToggleOnOtherBoardsShowsMessage(t *testing.T) {
 }
 
 func TestConfirmedMoveInFocusModeStaysInFocus(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeFocus
 
 	m = pressKey(t, m, "L")
@@ -552,7 +553,7 @@ func TestConfirmedMoveInFocusModeStaysInFocus(t *testing.T) {
 
 func sidePaneViewModel(t *testing.T, cfg *config.Config) Model {
 	t.Helper()
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 	m.mode = ModeView
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	return got.(Model)
@@ -596,7 +597,7 @@ func TestMoveFromTaskViewIntoHiddenLaneReturnsToBoard(t *testing.T) {
 }
 
 func TestEnterInFocusModeOpensCardAndQReturnsToFocus(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mode = ModeFocus
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -612,7 +613,7 @@ func TestEnterInFocusModeOpensCardAndQReturnsToFocus(t *testing.T) {
 }
 
 func TestEnterOnBoardOpensCardAndQReturnsToBoard(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = got.(Model)
@@ -624,7 +625,7 @@ func TestEnterOnBoardOpensCardAndQReturnsToBoard(t *testing.T) {
 }
 
 func TestFiltersSectionListsEveryNumberKeyType(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	for i, workItemType := range []string{"Feature", "Epic"} {
 		m.board.AddTask(&task.Task{ID: workItemType, Title: workItemType, Status: "todo", ADOWorkItemType: workItemType, ADOItemID: 10 + i})
 	}
@@ -642,7 +643,7 @@ func TestFiltersSectionListsEveryNumberKeyType(t *testing.T) {
 
 func TestFiltersSectionShowsUnassignedOnAssignedToMeBoards(t *testing.T) {
 	cfg := adoTestConfig()
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 	if strings.Contains(strings.Join(m.buildFilterSection(), "\n"), "<7>") {
 		t.Fatal("FILTERS section lists <7> unassigned on a board without assigned-to-me")
 	}
@@ -656,7 +657,7 @@ func TestFiltersSectionShowsUnassignedOnAssignedToMeBoards(t *testing.T) {
 func TestUnassignedNumberKeyTogglesUnassigned(t *testing.T) {
 	cfg := adoTestConfig()
 	cfg.Boards[1].AzureDevOps.AssignedToMe = true
-	m := adoTestModel(savableConfig(t, cfg))
+	m := adoTestModel(t, savableConfig(t, cfg))
 
 	m = pressKey(t, m, "7")
 
@@ -666,7 +667,7 @@ func TestUnassignedNumberKeyTogglesUnassigned(t *testing.T) {
 }
 
 func TestTopBarShortcutsOmitNavigationKeys(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	for _, sc := range m.contextualShortcuts() {
 		if slices.Contains(topBarOmittedShortcutKeys, sc.key) {
@@ -676,7 +677,7 @@ func TestTopBarShortcutsOmitNavigationKeys(t *testing.T) {
 }
 
 func TestMinimizedLaneShowsFourCharacterLabel(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	lane := m.renderLane(1, "review", minimizedLaneWidth, true)
 

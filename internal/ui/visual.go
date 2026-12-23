@@ -255,9 +255,8 @@ func bulkSummary(pending pendingBulk, count int) string {
 // changed some of its tasks. Those changes stay undoable.
 func (m Model) handleBulkApplied(msg bulkAppliedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		m.message = fmt.Sprintf("Failed to %s: %s", msg.summary, msg.err)
-		m.logs.Error(m.message)
-		return m, m.loadTasks()
+		statusCmd := m.setError("Failed to "+msg.summary, msg.err)
+		return m, tea.Batch(statusCmd, m.loadTasks())
 	}
 	m.message = fmt.Sprintf("Done: %s (%s undoes)", msg.summary, undoKey)
 	return m, m.loadTasks()

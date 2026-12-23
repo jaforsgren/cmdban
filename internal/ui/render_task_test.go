@@ -19,7 +19,7 @@ func TestSelectedCardKeepsHighlightBehindInlineSegments(t *testing.T) {
 	activeBackgroundSGR := sgrParams(activeBackground)
 	selectedMetaForegroundSGR := sgrParams(lipgloss.NewStyle().Foreground(SelectedMetaColor).Render(" "))
 
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	card := &task.Task{Title: "card", ADOItemID: 42, Tags: []string{"sejfa"}, CheckboxDone: 1, CheckboxTotal: 2}
 	rendered := m.renderTask(card, true, 60, "")
 

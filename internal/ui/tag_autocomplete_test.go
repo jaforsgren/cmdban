@@ -94,7 +94,8 @@ func TestTagAutocompleteVisibleWindowFollowsSelection(t *testing.T) {
 	}
 }
 
-func adoTagTestModel() Model {
+func adoTagTestModel(t *testing.T) Model {
+	t.Helper()
 	cfg := &config.Config{
 		CurrentBoard: "ado",
 		Boards: []config.Board{{
@@ -103,7 +104,7 @@ func adoTagTestModel() Model {
 			AzureDevOps: &config.AzureDevOpsConfig{Org: "org", Project: "proj"},
 		}},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.board.AddTask(&task.Task{
 		ID: "ado-1", Status: task.StatusToday, ADOItemID: 1,
 		Tags: []string{"User Story", "Jane Doe", "api"}, ADOTags: []string{"api"},
@@ -116,7 +117,7 @@ func adoTagTestModel() Model {
 }
 
 func TestTagCandidatesOnADOBoardOnlyOfferWorkItemTags(t *testing.T) {
-	m := adoTagTestModel()
+	m := adoTagTestModel(t)
 	selected := m.board.Tasks[task.StatusToday][0]
 
 	got := m.tagCandidates(selected)
@@ -127,7 +128,7 @@ func TestTagCandidatesOnADOBoardOnlyOfferWorkItemTags(t *testing.T) {
 }
 
 func TestTagModeOnADOBoardListsTagsBeforeTyping(t *testing.T) {
-	m := adoTagTestModel()
+	m := adoTagTestModel(t)
 
 	got, _ := m.handleNormalMode(keyMsgFor("t"))
 	updated := got.(Model)
@@ -141,7 +142,7 @@ func TestTagModeOnADOBoardListsTagsBeforeTyping(t *testing.T) {
 }
 
 func TestTagModeEnterAddsSelectedSuggestion(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.board.AddTask(&task.Task{ID: "1", Status: task.StatusToday, Tags: []string{"backend"}})
 	target := &task.Task{ID: "2", Status: task.StatusToday, FilePath: t.TempDir() + "/2.md"}
 	m.board.AddTask(target)
@@ -163,7 +164,7 @@ func TestTagModeEnterAddsSelectedSuggestion(t *testing.T) {
 }
 
 func TestAddTagToTaskRejectsTagDifferingOnlyInCase(t *testing.T) {
-	m := adoTagTestModel()
+	m := adoTagTestModel(t)
 
 	got, cmd := m.addTagToTask("API")
 

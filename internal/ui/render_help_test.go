@@ -26,7 +26,7 @@ func TestHelpSectionsOmitGeneralKeysOutsideGeneral(t *testing.T) {
 }
 
 func TestHelpUsesSeveralColumnsOnWideTerminals(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	var blocks []string
 	for _, section := range helpSections() {
 		blocks = append(blocks, renderHelpSection(section.title, section.shortcuts))

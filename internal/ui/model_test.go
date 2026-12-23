@@ -20,7 +20,7 @@ func keyMsgFor(s string) tea.KeyMsg {
 }
 
 func TestTaskURLLocalBoardFindsFirstLink(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	tk := &task.Task{
 		Description: "see notes\nmore info at https://example.com/doc and http://other.example/page",
 	}
@@ -35,7 +35,7 @@ func TestTaskURLLocalBoardFindsFirstLink(t *testing.T) {
 }
 
 func TestTaskURLLocalBoardNoLink(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	tk := &task.Task{Description: "no links here"}
 
 	if _, ok := m.taskURL(tk); ok {
@@ -57,7 +57,7 @@ func TestTaskURLADOBoardConstructsWorkItemLink(t *testing.T) {
 			},
 		},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	tk := &task.Task{ADOItemID: 1237}
 
 	got, ok := m.taskURL(tk)
@@ -80,7 +80,7 @@ func TestTaskURLADOBoardNoItemID(t *testing.T) {
 			},
 		},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	tk := &task.Task{}
 
 	if _, ok := m.taskURL(tk); ok {
@@ -89,7 +89,7 @@ func TestTaskURLADOBoardNoItemID(t *testing.T) {
 }
 
 func TestOpenCommentsLocalBoardShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.board.AddTask(&task.Task{ID: "1", Title: "local task", Status: task.StatusToday})
 
 	got, cmd := m.openComments()
@@ -117,7 +117,7 @@ func TestOpenCommentsADOBoardStartsLoading(t *testing.T) {
 			},
 		},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.board.AddTask(&task.Task{ID: "1", Title: "ado task", Status: task.StatusToday, ADOItemID: 42})
 
 	got, cmd := m.openComments()
@@ -163,7 +163,7 @@ func TestADOEditTempFileRoundTrip(t *testing.T) {
 }
 
 func TestHandleADOEditorFinishedNoChangeIsNoop(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	orig := &task.Task{Title: "Same", Description: "unchanged", ADOItemID: 1}
 
 	path, err := writeADOEditTempFile(orig)
@@ -179,7 +179,7 @@ func TestHandleADOEditorFinishedNoChangeIsNoop(t *testing.T) {
 }
 
 func TestHandleADOEditorFinishedEmptyTitleDiscardsEdit(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	orig := &task.Task{Title: "Original", Description: "body", ADOItemID: 1}
 
 	tmp, err := os.CreateTemp("", "cmdban-ado-test-*.md")
@@ -214,7 +214,7 @@ func TestHandleADOEditorFinishedChangedTitlePushesEdit(t *testing.T) {
 			},
 		},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	orig := &task.Task{Title: "Original", Description: "body", ADOItemID: 1}
 
 	path, err := writeADOEditTempFile(&task.Task{Title: "Updated", Description: "body", ADOItemID: 1})
@@ -281,7 +281,7 @@ func TestTagGroupColorsGroupsByParent(t *testing.T) {
 }
 
 func TestHandleCommandLogsOpensLogsMode(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 
 	got, _ := m.handleCommand("logs")
 	updated := got.(Model)
@@ -292,32 +292,32 @@ func TestHandleCommandLogsOpensLogsMode(t *testing.T) {
 }
 
 func TestErrMsgIsRecordedInLogs(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 
 	got, _ := m.Update(errMsg{err: errBoom})
 	updated := got.(Model)
 
-	entries := updated.logs.Entries()
+	entries := updated.logs.GetLogs()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries) = %d, want 1", len(entries))
 	}
 	if entries[0].Level != applog.LevelError {
-		t.Fatalf("entries[0].Level = %q, want error", entries[0].Level)
+		t.Fatalf("entries[0].Level = %v, want error", entries[0].Level)
 	}
-	if entries[0].Message != errBoom.Error() {
-		t.Fatalf("entries[0].Message = %q, want %q", entries[0].Message, errBoom.Error())
+	if !strings.Contains(entries[0].Message, errBoom.Error()) {
+		t.Fatalf("entries[0].Message = %q, want it to contain %q", entries[0].Message, errBoom.Error())
 	}
 }
 
 func TestLogsClearEmptiesBuffer(t *testing.T) {
-	m := NewModel(&config.Config{})
-	m.logs.Error("boom")
+	m := newTestModel(t)
+	m.logs.LogError("op", "", errBoom)
 	m.mode = ModeLogs
 
 	got, _ := m.handleLogsMode(keyMsgFor("x"))
 	updated := got.(Model)
 
-	if len(updated.logs.Entries()) != 0 {
+	if len(updated.logs.GetLogs()) != 0 {
 		t.Fatalf("expected logs to be cleared")
 	}
 }
@@ -339,7 +339,7 @@ func twoLocalBoardConfig(t *testing.T) (*config.Config, string, string) {
 
 func TestStartMoveBoardNoTaskSelectedShowsMessage(t *testing.T) {
 	cfg, _, _ := twoLocalBoardConfig(t)
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 
 	got, cmd := m.startMoveBoard()
 	updated := got.(Model)
@@ -356,10 +356,10 @@ func TestStartMoveBoardNoTaskSelectedShowsMessage(t *testing.T) {
 }
 
 func TestStartMoveBoardNoOtherBoardsShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{
+	m := newTestModel(t, withConfig(&config.Config{
 		CurrentBoard: "only",
 		Boards:       []config.Board{{Name: "only", Directory: t.TempDir()}},
-	})
+	}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "task", Status: task.StatusToday})
 
 	got, _ := m.startMoveBoard()
@@ -375,7 +375,7 @@ func TestStartMoveBoardNoOtherBoardsShowsMessage(t *testing.T) {
 
 func TestStartMoveBoardEntersMoveBoardMode(t *testing.T) {
 	cfg, _, _ := twoLocalBoardConfig(t)
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.board.AddTask(&task.Task{ID: "1", Title: "task", Status: task.StatusToday})
 
 	got, _ := m.startMoveBoard()
@@ -415,7 +415,7 @@ func TestResolveTargetStatusFallsBackToFirstColumnWithoutBacklog(t *testing.T) {
 
 func TestMoveTaskToBoardMovesFileToDestination(t *testing.T) {
 	cfg, sourceDir, destDir := twoLocalBoardConfig(t)
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 
 	created, err := task.CreateNewTask(sourceDir, "Move Me")
 	if err != nil {
@@ -460,7 +460,7 @@ func TestMoveTaskToADOBoardIsUnsupported(t *testing.T) {
 		Type:        config.BoardTypeAzureDevOps,
 		AzureDevOps: &config.AzureDevOpsConfig{Org: "org", Project: "proj"},
 	})
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 
 	created, err := task.CreateNewTask(sourceDir, "Stays Put")
 	if err != nil {
@@ -500,7 +500,7 @@ func TestMoveTaskFromADOBoardAddsSourceLinkToDescription(t *testing.T) {
 			{Name: "dest", Directory: destDir, Columns: []config.Column{{Name: "backlog"}}},
 		},
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 
 	adoTask := &task.Task{ID: "ado-42", Title: "Bug", Description: "steps to reproduce", Status: task.StatusToday, ADOItemID: 42}
 	m.board.AddTask(adoTask)

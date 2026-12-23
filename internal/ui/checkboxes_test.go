@@ -12,7 +12,7 @@ import (
 
 func checkboxTestModel(t *testing.T) (Model, *task.Task) {
 	t.Helper()
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.checkboxDrafts = checkboxdraft.New(t.TempDir() + "/drafts.yaml")
 	card := m.selectedTask()
 	card.Description = "- [ ] one\n- [ ] two"

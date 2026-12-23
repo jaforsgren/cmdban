@@ -88,7 +88,7 @@ func TestCommentEditorSessionOpensPlainFileOtherwise(t *testing.T) {
 func mentionTestModel(t *testing.T) Model {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	m.mentionUsers = mentioncache.New(filepath.Join(t.TempDir(), "mention-users.yaml"))
 	return m
 }
@@ -143,7 +143,7 @@ func TestMentionUsersFallbackOpensEditorWithoutCaching(t *testing.T) {
 	if _, ok := model.mentionUsers.Fresh(m.adoOrg(), time.Now()); ok {
 		t.Error("the work item's people should not be cached as the organization's users")
 	}
-	if !slices.ContainsFunc(model.logs.Entries(), func(entry applog.Entry) bool { return strings.Contains(entry.Message, errBoom.Error()) }) {
+	if !slices.ContainsFunc(model.logs.GetLogs(), func(entry applog.LogEntry) bool { return strings.Contains(entry.Message, errBoom.Error()) }) {
 		t.Error("expected the reason for the fallback logged")
 	}
 }

@@ -110,9 +110,8 @@ func (m Model) toggleADOCheckbox(t *task.Task, number int) (tea.Model, tea.Cmd) 
 	org := m.adoOrg()
 	m.checkboxDrafts.Toggle(org, t.ADOItemID, task.CheckboxChange{Number: number, Label: box.Label, Checked: checked})
 	if err := m.checkboxDrafts.Save(); err != nil {
-		m.message = "Checkbox changed but not stored: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Checkbox changed but not stored", err)
+		return m, cmd
 	}
 	m.message = fmt.Sprintf("%d unsaved checkbox change(s) on #%d (%s saves to ADO, %s discards)",
 		m.unsavedCheckboxCount(t), t.ADOItemID, checkboxSaveKey, checkboxUndoChord)
@@ -200,7 +199,7 @@ func (m Model) applyCheckboxDrafts(tasks []*task.Task) {
 // the next successful write stores them.
 func (m Model) saveCheckboxDrafts() {
 	if err := m.checkboxDrafts.Save(); err != nil {
-		m.logs.Error("Error saving checkbox drafts: " + err.Error())
+		m.logs.LogError("Error saving checkbox drafts", "", err)
 	}
 }
 

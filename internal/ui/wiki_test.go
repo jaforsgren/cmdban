@@ -37,7 +37,7 @@ func wikiTestTree() azuredevops.WikiPage {
 // second still loading.
 func wikiTestModel(t *testing.T, cfg *config.Config) Model {
 	t.Helper()
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 	m.patStore = &pat.Store{PATs: []pat.Entry{{Name: "work", Token: "secret"}}}
 	m.mode = ModeWiki
 	m = update(t, m, wikiTreeLoadedMsg{wiki: wikiID(cfg.Wikis[0]), root: wikiTestTree()})
@@ -78,7 +78,7 @@ func runCommand(t *testing.T, m Model, command string) (Model, tea.Cmd) {
 
 func TestWikiCommandAndShortAliasOpenWikiMode(t *testing.T) {
 	for _, command := range []string{"wiki", "w"} {
-		m, _ := runCommand(t, adoTestModel(wikiTestConfig()), command)
+		m, _ := runCommand(t, adoTestModel(t, wikiTestConfig()), command)
 		if m.mode != ModeWiki {
 			t.Errorf(":%s mode = %v, want ModeWiki", command, m.mode)
 		}
@@ -86,7 +86,7 @@ func TestWikiCommandAndShortAliasOpenWikiMode(t *testing.T) {
 }
 
 func TestWikiCommandSyncsEveryWikiTheFirstTime(t *testing.T) {
-	m, cmd := runCommand(t, adoTestModel(wikiTestConfig()), "wiki")
+	m, cmd := runCommand(t, adoTestModel(t, wikiTestConfig()), "wiki")
 	if cmd == nil {
 		t.Fatal("cmd = nil, want the wiki trees fetched")
 	}
@@ -98,7 +98,7 @@ func TestWikiCommandSyncsEveryWikiTheFirstTime(t *testing.T) {
 }
 
 func TestWikiCommandWithoutWikisExplainsHowToAdd(t *testing.T) {
-	m, _ := runCommand(t, adoTestModel(adoTestConfig()), "wiki")
+	m, _ := runCommand(t, adoTestModel(t, adoTestConfig()), "wiki")
 	if !strings.Contains(m.message, "press a") {
 		t.Fatalf("message = %q, want a hint to add a wiki", m.message)
 	}

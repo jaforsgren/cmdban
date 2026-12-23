@@ -83,16 +83,16 @@ func fetchMentionUsers(provider *azuredevops.Provider, workItemID int, org strin
 func (m Model) handleMentionUsersLoaded(msg mentionUsersLoadedMsg) (tea.Model, tea.Cmd) {
 	m.message = ""
 	if msg.orgErr != nil {
-		m.logs.Error("Mentioning only the team and the work item's people: " + msg.orgErr.Error())
+		m.logs.LogError("Mentioning only the team and the work item's people", msg.org, msg.orgErr)
 	}
 	if msg.err != nil {
-		m.logs.Error("Mention completion unavailable: " + msg.err.Error())
+		m.logs.LogError("Mention completion unavailable", msg.org, msg.err)
 		return m.launchCommentEditor(msg.workItemID, nil)
 	}
 	if msg.orgErr == nil {
 		m.mentionUsers.Put(msg.org, msg.users, time.Now())
 		if err := m.mentionUsers.Save(); err != nil {
-			m.logs.Error("Error saving mention users: " + err.Error())
+			m.logs.LogError("Error saving mention users", "", err)
 		}
 	}
 	return m.launchCommentEditor(msg.workItemID, msg.users)

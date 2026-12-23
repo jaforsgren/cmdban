@@ -219,7 +219,7 @@ func (m Model) handleWikiTreeLoaded(msg wikiTreeLoadedMsg) (tea.Model, tea.Cmd) 
 	if msg.err == nil {
 		tree.root = &msg.root
 	} else {
-		m.logs.Error(msg.err.Error())
+		m.logs.LogError("Error loading wiki tree", msg.wiki, msg.err)
 	}
 	m.wiki.trees[msg.wiki] = tree
 	m.wiki.lastSync = time.Now()
@@ -427,7 +427,7 @@ func (m Model) handleWikiPageLoaded(msg wikiPageLoadedMsg) (tea.Model, tea.Cmd) 
 	delete(m.wiki.loadingPages, msg.key)
 	if msg.err != nil {
 		m.wiki.pageErrors[msg.key] = msg.err
-		m.logs.Error(msg.err.Error())
+		m.logs.LogError("Error loading wiki page", msg.key.path, msg.err)
 		if m.mode == ModeWikiPicker {
 			m.refreshWikiPicker()
 		}
@@ -482,9 +482,8 @@ func (m Model) toggleWikiFavorite() (tea.Model, tea.Cmd) {
 	}
 	if err := m.config.Save(); err != nil {
 		m.config.ToggleWikiFavoriteAt(row.wikiIndex, row.key.path)
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	if favorite {
 		m.message = fmt.Sprintf("Added %q to favorites", row.page.Title())
@@ -544,9 +543,8 @@ func (m Model) handleWikiAdded(msg wikiAddedMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.wiki.trees[wikiID(msg.wiki)] = wikiTree{root: &msg.root}
 	m.wiki.lastSync = time.Now()
@@ -584,9 +582,8 @@ func (m Model) removeSelectedWiki() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	delete(m.wiki.trees, wikiID(removed))
 	m.clampWikiSelection()
@@ -632,15 +629,13 @@ func (m Model) handleWikiEditReady(msg wikiEditReadyMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleWikiEditorFinished(msg wikiEditorFinishedMsg) (tea.Model, tea.Cmd) {
 	if msg.execErr != nil {
 		os.Remove(msg.edit.tempPath)
-		m.message = "Editor error: " + msg.execErr.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Editor error", msg.execErr)
+		return m, cmd
 	}
 	edited, err := os.ReadFile(msg.edit.tempPath)
 	if err != nil {
-		m.message = "Error reading edited page: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error reading edited page", err)
+		return m, cmd
 	}
 	if string(edited) == msg.edit.original.Content {
 		os.Remove(msg.edit.tempPath)

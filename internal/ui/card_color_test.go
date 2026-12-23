@@ -19,7 +19,7 @@ func newCardColorTestModel(t *testing.T) (Model, *task.Task) {
 		Boards:       []config.Board{{Name: historyTestBoard, Directory: t.TempDir()}},
 		CardColors:   config.DefaultCardColors,
 	}
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
 	created, err := m.taskService().Create(historyTestTitle, "", m.board.Lanes[0])
 	if err != nil {
@@ -78,7 +78,7 @@ func TestCardColorChordIgnoresKeyBeyondPresets(t *testing.T) {
 }
 
 func TestCardColorOnADOBoardShowsMessage(t *testing.T) {
-	m := pressKey(t, adoTestModel(adoTestConfig()), cardColorPrefixKey)
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), cardColorPrefixKey)
 
 	if m.cardColorPressed || !strings.Contains(m.message, "not supported") {
 		t.Errorf("pressed = %v, message = %q", m.cardColorPressed, m.message)
@@ -112,7 +112,7 @@ func TestCardColorShortcutShownOnlyOnMarkdownBoards(t *testing.T) {
 	if !hasCardColor(local) {
 		t.Error("markdown board shortcuts should include the card color chord")
 	}
-	if hasCardColor(adoTestModel(adoTestConfig())) {
+	if hasCardColor(adoTestModel(t, adoTestConfig())) {
 		t.Error("ADO board shortcuts should not include the card color chord")
 	}
 }

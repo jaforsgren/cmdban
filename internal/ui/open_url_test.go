@@ -5,7 +5,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
 
@@ -25,7 +24,7 @@ func TestShiftOOnADOBoardOpensBoardPage(t *testing.T) {
 	opened := stubBrowser(t)
 	cfg := adoTestConfig()
 	cfg.Boards[1].AzureDevOps.AssignedToMe = true
-	m := adoTestModel(cfg)
+	m := adoTestModel(t, cfg)
 
 	m.Update(keyMsgFor(keyOpenLocation))
 
@@ -37,7 +36,7 @@ func TestShiftOOnADOBoardOpensBoardPage(t *testing.T) {
 
 func TestCtrlOOnLocalBoardOpensTaskURL(t *testing.T) {
 	opened := stubBrowser(t)
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: m.board.Lanes[0], Description: "see https://example.com/doc"})
 
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
@@ -49,7 +48,7 @@ func TestCtrlOOnLocalBoardOpensTaskURL(t *testing.T) {
 
 func TestShiftOOnLocalBoardShowsMessage(t *testing.T) {
 	opened := stubBrowser(t)
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 
 	got, _ := m.Update(keyMsgFor(keyOpenLocation))
 
@@ -61,7 +60,7 @@ func TestShiftOOnLocalBoardShowsMessage(t *testing.T) {
 func TestCtrlOOpensSelectedADOCard(t *testing.T) {
 	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
 		opened := stubBrowser(t)
-		m := adoTestModel(adoTestConfig())
+		m := adoTestModel(t, adoTestConfig())
 		m.mode = mode
 
 		got, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
@@ -91,7 +90,7 @@ func stubClipboard(t *testing.T) *[]string {
 func TestYPCopiesSelectedADOCardURL(t *testing.T) {
 	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
 		copied := stubClipboard(t)
-		m := adoTestModel(adoTestConfig())
+		m := adoTestModel(t, adoTestConfig())
 		m.mode = mode
 
 		got, _ := m.Update(keyMsgFor("y"))
@@ -109,7 +108,7 @@ func TestYPCopiesSelectedADOCardURL(t *testing.T) {
 
 func TestYFollowedByOtherKeyDoesNotCopy(t *testing.T) {
 	copied := stubClipboard(t)
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	got, _ := m.Update(keyMsgFor("y"))
 	got, _ = got.(Model).Update(keyMsgFor("j"))

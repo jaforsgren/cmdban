@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
-	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
 
@@ -75,7 +74,7 @@ func TestADOTaskMarkdownMarksEmptySections(t *testing.T) {
 
 func TestMarkdownKeyStartsPreparingForADOCard(t *testing.T) {
 	for _, mode := range []Mode{ModeNormal, ModeView, ModeFocus} {
-		m := adoTestModel(adoTestConfig())
+		m := adoTestModel(t, adoTestConfig())
 		m.mode = mode
 
 		got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
@@ -87,7 +86,7 @@ func TestMarkdownKeyStartsPreparingForADOCard(t *testing.T) {
 }
 
 func TestMarkdownKeyOnLocalTaskShowsMessage(t *testing.T) {
-	m := NewModel(&config.Config{})
+	m := newTestModel(t)
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: m.board.Lanes[0]})
 
 	got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
@@ -102,7 +101,7 @@ func TestMarkdownFileOpensInEditorAndIsRemovedAfter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("writeADOMarkdownFile() error = %v", err)
 	}
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 
 	if _, cmd := m.Update(adoMarkdownReadyMsg{path: path}); cmd == nil {
 		t.Fatal("ready markdown returned no command, want the editor opened")
@@ -118,7 +117,7 @@ func TestMarkdownFileOpensInEditorAndIsRemovedAfter(t *testing.T) {
 }
 
 func TestADODetailBodyRendersMarkdownWrappedToWidth(t *testing.T) {
-	m := adoTestModel(adoTestConfig())
+	m := adoTestModel(t, adoTestConfig())
 	tk := markdownTestTask()
 	tk.Description = "Intro **bold** " + strings.Repeat("word ", 40) + "\n\n- first\n- second"
 	const width = 40

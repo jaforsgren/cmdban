@@ -191,7 +191,7 @@ func TestADOBoardFromSetupWithoutBoardColumnsClearsStaleMappings(t *testing.T) {
 func boardSelectorModel(t *testing.T, boards ...config.Board) Model {
 	t.Helper()
 	cfg := savableConfig(t, &config.Config{CurrentBoard: boards[0].Name, Boards: boards})
-	m := NewModel(cfg)
+	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
 	m.patStore = &pat.Store{PATs: []pat.Entry{{Name: "personal"}, {Name: "work"}}}
 	m.mode = ModeBoardSelector

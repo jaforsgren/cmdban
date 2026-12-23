@@ -161,9 +161,8 @@ func (m Model) toggleUnassigned() (tea.Model, tea.Cmd) {
 	adoCfg := m.config.ActiveBoard().AzureDevOps
 	adoCfg.IncludeUnassigned = !adoCfg.IncludeUnassigned
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.message = "Hiding unassigned cards — syncing..."
 	if adoCfg.IncludeUnassigned {
@@ -183,9 +182,8 @@ func (m Model) toggleLaneMode() (tea.Model, tea.Cmd) {
 	adoCfg := m.config.ActiveBoard().AzureDevOps
 	adoCfg.ToggleLaneMode()
 	if err := m.config.Save(); err != nil {
-		m.message = "Error saving config: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error saving config", err)
+		return m, cmd
 	}
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0

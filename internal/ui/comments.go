@@ -161,9 +161,8 @@ func (m Model) openCommentEditor() (tea.Model, tea.Cmd) {
 func (m Model) launchCommentEditor(workItemID int, users []azuredevops.IdentityRef) (tea.Model, tea.Cmd) {
 	session, err := newCommentEditorSession(workItemID, users)
 	if err != nil {
-		m.message = "Error preparing comment editor: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error preparing comment editor", err)
+		return m, cmd
 	}
 
 	return m, tea.ExecProcess(session.command(editorName()), func(err error) tea.Msg {
@@ -181,15 +180,13 @@ func (m Model) handleCommentEditorFinished(msg commentEditorFinishedMsg) (tea.Mo
 	defer os.RemoveAll(msg.tempDir)
 
 	if msg.execErr != nil {
-		m.message = "Editor error: " + msg.execErr.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Editor error", msg.execErr)
+		return m, cmd
 	}
 	content, err := os.ReadFile(msg.commentPath)
 	if err != nil {
-		m.message = "Error reading comment: " + err.Error()
-		m.logs.Error(m.message)
-		return m, nil
+		cmd := m.setError("Error reading comment", err)
+		return m, cmd
 	}
 	text := strings.TrimSpace(string(content))
 	if text == "" {

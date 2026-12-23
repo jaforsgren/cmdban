@@ -6,7 +6,7 @@ import "fmt"
 type TokenLookup func(name string) (string, bool)
 
 // SyncLogger receives a one-line summary of each board sync.
-type SyncLogger func(summary string)
+type SyncLogger func(format string, args ...any)
 
 // rawWorkItem keeps field values exactly as ADO returned them.
 type rawWorkItem struct {
