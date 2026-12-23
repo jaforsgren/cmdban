@@ -64,7 +64,7 @@ func (m Model) enterVisualMode() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.visual = visualState{active: true, anchor: m.activeTask}
-	m.mode = ModeVisual
+	m.setView(ViewVisual)
 	m.gPressed = false
 	m.message = ""
 	return m, nil
@@ -73,7 +73,7 @@ func (m Model) enterVisualMode() (tea.Model, tea.Cmd) {
 func (m *Model) exitVisualMode() {
 	m.visual = visualState{}
 	m.pendingBulk = pendingBulk{}
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 }
 
 func (m Model) handleVisualMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -103,14 +103,14 @@ func (m Model) handleVisualMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.pendingBulk = pendingBulk{action: inputActionBulkArchive, taskIDs: taskIDs(m.bulkTargets())}
 		m.inputAction = inputActionBulkArchive
-		m.mode = ModeConfirm
+		m.input = inputConfirm
 	}
 	return m, nil
 }
 
 func (m Model) startBulkInput(action, placeholder string) (tea.Model, tea.Cmd) {
 	m.pendingBulk = pendingBulk{action: action, taskIDs: taskIDs(m.bulkTargets())}
-	m.mode = ModeInput
+	m.input = inputText
 	m.inputAction = action
 	m.inputError = ""
 	m.textInput.Reset()
@@ -192,7 +192,7 @@ func (m Model) submitBulkInput(value string) (tea.Model, tea.Cmd) {
 	m.pendingBulk.value = value
 	m.textInput.Reset()
 	if m.config.IsADOBoard() {
-		m.mode = ModeConfirm
+		m.input = inputConfirm
 		return m, nil
 	}
 	return m.applyBulk()

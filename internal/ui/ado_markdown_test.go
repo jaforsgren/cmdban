@@ -73,9 +73,9 @@ func TestADOTaskMarkdownMarksEmptySections(t *testing.T) {
 }
 
 func TestMarkdownKeyStartsPreparingForADOCard(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeView, ModeFocus} {
+	for _, mode := range []ViewState{ViewBoard, ViewTask, ViewFocus} {
 		m := adoTestModel(t, adoTestConfig())
-		m.mode = mode
+		m.setView(mode)
 
 		got, cmd := m.Update(keyMsgFor(keyOpenReadOnly))
 

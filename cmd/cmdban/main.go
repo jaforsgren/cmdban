@@ -17,6 +17,7 @@ import (
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	logPath := flag.String("log", "", "also write the session log to this `path`")
+	flag.Usage = printUsage
 	flag.Parse()
 
 	if *showVersion {
@@ -54,4 +55,12 @@ func run(logPath string) error {
 		return fmt.Errorf("running program: %w", err)
 	}
 	return nil
+}
+
+func printUsage() {
+	output := flag.CommandLine.Output()
+	fmt.Fprintln(output, "Usage: cmdban [--log path] [--version]")
+	flag.PrintDefaults()
+	fmt.Fprintln(output)
+	fmt.Fprint(output, ui.NewCommandRegistry().GenerateHelpText())
 }

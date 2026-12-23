@@ -32,21 +32,6 @@ type helpSection struct {
 	shortcuts []shortcut
 }
 
-// commandHelp documents every : command handled by handleCommand.
-var commandHelp = []shortcut{
-	{":adocolumns [board]", "sync lanes from an ADO board"},
-	{":boards / :board / :b", "board switcher"},
-	{":clear", "archive all tasks in the lane"},
-	{":config / :conf / :c", "open config in $EDITOR"},
-	{":help / :h", "this help"},
-	{":logs / :log / :l", "error/log viewer"},
-	{":move / :m", "move task to another board"},
-	{":pats / :p", "PAT manager"},
-	{":quit / :q", "quit"},
-	{":settings dir <path>", "set the board's task directory"},
-	{":wiki / :w [url]", "wiki mode; with a URL, add that wiki page"},
-}
-
 // generalShortcuts work the same in every view, so the per-view help
 // sections leave them out.
 var generalShortcuts = []shortcut{
@@ -58,42 +43,36 @@ var generalShortcuts = []shortcut{
 	{"?", "help"},
 }
 
-// helpSections lists the general keys, the board's own keys and commands,
-// then each view's keys minus the general ones and those the board or an
-// earlier view already lists.
+// helpSections lists the general keys, the registry's views and commands, then each other
+// view's keys, each minus the general ones and those an earlier section already lists.
 // Sections left empty are dropped.
-func helpSections() []helpSection {
-	board := withoutGeneralShortcuts(slices.Concat(boardNavigationShortcuts, boardShortcuts))
-	sections := []helpSection{
-		{"General", generalShortcuts},
-		{"Board", board},
-		{"Markdown boards", markdownBoardShortcuts},
-		{"Azure DevOps boards", slices.Concat(adoCheckboxShortcuts, adoBoardShortcuts)},
-		{helpCommandsTitle, commandHelp},
-	}
-	known := slices.Concat(board, markdownBoardShortcuts, adoCheckboxShortcuts, adoBoardShortcuts)
+func (cr *CommandRegistry) helpSections() []helpSection {
+	sections := []helpSection{{"General", generalShortcuts}}
+	var known []shortcut
 	for _, view := range []struct {
-		title string
-		mode  Mode
+		title     string
+		shortcuts []shortcut
 	}{
-		{"Task view", ModeView},
-		{"Focus", ModeFocus},
-		{"Visual select", ModeVisual},
-		{"Comments", ModeComments},
-		{"Board switcher", ModeBoardSelector},
-		{"Move to board", ModeMoveBoard},
-		{"Link PR", ModePRPicker},
-		{"Wiki", ModeWiki},
-		{"Wiki page", ModeWikiView},
-		{"Wiki search", ModeWikiPicker},
-		{"PAT manager", ModePATManager},
-		{"Logs", ModeLogs},
-		{"Input / command / ADO setup", ModeInput},
-		{"Search", ModeSearch},
-		{"Tag", ModeTag},
-		{"Confirm", ModeConfirm},
+		{"Board", cr.shortcutsIn(ViewBoard)},
+		{"Task view", cr.shortcutsIn(ViewTask)},
+		{"Focus", cr.shortcutsIn(ViewFocus)},
+		{helpCommandsTitle, cr.commandShortcuts()},
+		{"Visual select", shortcutsForView(ViewVisual)},
+		{"Comments", shortcutsForView(ViewComments)},
+		{"Board switcher", shortcutsForView(ViewBoardSelector)},
+		{"Move to board", shortcutsForView(ViewMoveBoard)},
+		{"Link PR", shortcutsForView(ViewPRPicker)},
+		{"Wiki", shortcutsForView(ViewWiki)},
+		{"Wiki page", shortcutsForView(ViewWikiPage)},
+		{"Wiki search", shortcutsForView(ViewWikiPicker)},
+		{"PAT manager", shortcutsForView(ViewPATManager)},
+		{"Logs", shortcutsForView(ViewLogs)},
+		{"Input / command / ADO setup", shortcutsForInput(inputText)},
+		{"Search", shortcutsForInput(inputSearch)},
+		{"Tag", shortcutsForInput(inputTag)},
+		{"Confirm", shortcutsForInput(inputConfirm)},
 	} {
-		shortcuts := slices.DeleteFunc(withoutGeneralShortcuts(shortcutsForMode(view.mode)), func(sc shortcut) bool {
+		shortcuts := slices.DeleteFunc(withoutGeneralShortcuts(view.shortcuts), func(sc shortcut) bool {
 			return slices.Contains(known, sc)
 		})
 		if len(shortcuts) > 0 {
@@ -129,7 +108,7 @@ func renderHelpSection(title string, entries []shortcut) string {
 
 func (m Model) helpContentLines() []string {
 	var blocks []string
-	for _, section := range helpSections() {
+	for _, section := range m.commandRegistry.helpSections() {
 		blocks = append(blocks, renderHelpSection(section.title, section.shortcuts))
 	}
 
@@ -216,11 +195,11 @@ func (m Model) maxHelpScroll() int {
 }
 
 func (m Model) openHelp() (tea.Model, tea.Cmd) {
-	m.helpReturnMode = ModeNormal
-	if isWikiMode(m.mode) {
-		m.helpReturnMode = m.mode
+	m.helpReturnMode = ViewBoard
+	if isWikiMode(m.state) {
+		m.helpReturnMode = m.state
 	}
-	m.mode = ModeHelp
+	m.setView(ViewHelp)
 	m.viewScroll = 0
 	return m, nil
 }
@@ -228,7 +207,7 @@ func (m Model) openHelp() (tea.Model, tea.Cmd) {
 func (m Model) handleHelpMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Help), key.Matches(msg, m.keys.Escape), msg.String() == "q":
-		m.mode = m.helpReturnMode
+		m.setView(m.helpReturnMode)
 	case key.Matches(msg, m.keys.Down):
 		m.viewScroll = min(m.viewScroll+1, m.maxHelpScroll())
 	case key.Matches(msg, m.keys.Up):

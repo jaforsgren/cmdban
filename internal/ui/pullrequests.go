@@ -125,7 +125,7 @@ func (m Model) openPRPicker() (tea.Model, tea.Cmd) {
 	}
 	workItemID := t.ADOItemID
 	m.prPicker = prPickerState{workItemID: workItemID, loading: true}
-	m.mode = ModePRPicker
+	m.setView(ViewPRPicker)
 	provider := m.adoProvider()
 	return m, func() tea.Msg {
 		prs, err := provider.FetchMyLinkablePullRequests(workItemID)
@@ -160,10 +160,10 @@ func (m Model) handlePRPickerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if count == 0 || m.prPicker.loading {
 			return m, nil
 		}
-		m.mode = ModeView
+		m.setView(ViewTask)
 		return m.linkPR(m.prPicker.workItemID, m.prPicker.items[m.prPicker.index].Ref)
 	case "esc", "q":
-		m.mode = ModeView
+		m.setView(ViewTask)
 	}
 	return m, nil
 }

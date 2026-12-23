@@ -5,7 +5,7 @@ import (
 )
 
 func TestHelpSectionsDoNotRepeatGeneralOrBoardShortcuts(t *testing.T) {
-	sections := helpSections()
+	sections := NewCommandRegistry().helpSections()
 	seen := map[shortcut]string{}
 	for _, section := range sections {
 		for _, sc := range section.shortcuts {
@@ -18,7 +18,7 @@ func TestHelpSectionsDoNotRepeatGeneralOrBoardShortcuts(t *testing.T) {
 }
 
 func TestHelpSectionsOmitGeneralKeysOutsideGeneral(t *testing.T) {
-	for _, section := range helpSections()[1:] {
+	for _, section := range NewCommandRegistry().helpSections()[1:] {
 		if got := withoutGeneralShortcuts(section.shortcuts); len(got) != len(section.shortcuts) {
 			t.Errorf("section %q repeats general keys", section.title)
 		}
@@ -28,7 +28,7 @@ func TestHelpSectionsOmitGeneralKeysOutsideGeneral(t *testing.T) {
 func TestHelpUsesSeveralColumnsOnWideTerminals(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
 	var blocks []string
-	for _, section := range helpSections() {
+	for _, section := range NewCommandRegistry().helpSections() {
 		blocks = append(blocks, renderHelpSection(section.title, section.shortcuts))
 	}
 

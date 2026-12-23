@@ -90,8 +90,8 @@ func TestVisualMoveAppliesAndUndoesAsOneStep(t *testing.T) {
 	}
 	m = runCmd(t, m, cmd)
 
-	if m.mode != ModeNormal || m.visual.active {
-		t.Errorf("mode = %v, visual = %v", m.mode, m.visual.active)
+	if !m.isInView(ViewBoard) || m.visual.active {
+		t.Errorf("mode = %v, visual = %v", m.state, m.visual.active)
 	}
 	for _, created := range tasks {
 		if got := parsedVisualTask(t, created).Status; got != targetLane {
@@ -116,8 +116,8 @@ func TestVisualMoveRejectsUnknownLane(t *testing.T) {
 	m = sendVisualKey(t, m, visualMoveKey)
 	m, cmd := submitVisualInput(t, m, "no-such-lane")
 
-	if cmd != nil || m.mode != ModeInput || m.inputError == "" {
-		t.Errorf("mode = %v, inputError = %q, cmd nil = %v", m.mode, m.inputError, cmd == nil)
+	if cmd != nil || m.input != inputText || m.inputError == "" {
+		t.Errorf("mode = %v, inputError = %q, cmd nil = %v", m.state, m.inputError, cmd == nil)
 	}
 }
 
@@ -138,14 +138,14 @@ func TestVisualArchiveAsksFirst(t *testing.T) {
 
 	m = sendVisualKey(t, m, visualModeKey)
 	m = sendVisualKey(t, m, visualArchiveKey)
-	if m.mode != ModeConfirm {
-		t.Fatalf("mode = %v, want confirm", m.mode)
+	if m.input != inputConfirm {
+		t.Fatalf("mode = %v, want confirm", m.state)
 	}
 
 	updated, cmd := m.Update(keyMsgFor("n"))
 	m = updated.(Model)
-	if cmd != nil || m.mode != ModeVisual {
-		t.Errorf("after n: mode = %v, cmd nil = %v", m.mode, cmd == nil)
+	if cmd != nil || !m.isInView(ViewVisual) {
+		t.Errorf("after n: mode = %v, cmd nil = %v", m.state, cmd == nil)
 	}
 	if parsedVisualTask(t, tasks[0]).Title != "One" {
 		t.Error("task changed after declining")
@@ -159,8 +159,8 @@ func TestVisualEscapeClearsSelection(t *testing.T) {
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = updated.(Model)
 
-	if m.mode != ModeNormal || m.visual.active {
-		t.Errorf("mode = %v, visual = %v", m.mode, m.visual.active)
+	if !m.isInView(ViewBoard) || m.visual.active {
+		t.Errorf("mode = %v, visual = %v", m.state, m.visual.active)
 	}
 }
 

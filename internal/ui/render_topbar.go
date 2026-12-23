@@ -81,7 +81,7 @@ func (m Model) renderTopBar() string {
 		topBarSection("CONTEXT", m.buildContextInfo()),
 		topBarSection("RECENT", m.buildRecentBoardsSection()),
 	}
-	if isWikiMode(m.displayMode()) {
+	if isWikiMode(m.state) {
 		// Wiki mode stands apart from the boards, so their context and
 		// recent list stay out of it.
 		sections = [][]string{topBarSection("CONTEXT", m.buildWikiContextInfo())}
@@ -385,18 +385,17 @@ func sideBySide(columns [][]string, gap int) []string {
 	return rows
 }
 
-// contextualShortcuts lists the current mode's keys for the topbar, leaving
-// out the ones it has no room to spare for (see topBarOmittedShortcutKeys).
+// contextualShortcuts lists the keys of the open prompt or the current view for the topbar,
+// leaving out the ones it has no room to spare for (see topBarOmittedShortcutKeys).
 func (m Model) contextualShortcuts() []shortcut {
-	shortcuts := shortcutsForMode(m.mode)
-	if m.mode == ModeNormal {
-		shortcuts = slices.Concat(boardNavigationShortcuts, markdownBoardShortcuts, boardShortcuts, []shortcut{quitShortcut})
-		if m.config.IsADOBoard() {
-			shortcuts = slices.Concat(boardNavigationShortcuts, adoBoardShortcuts, boardShortcuts, []shortcut{quitShortcut})
-		}
-	}
-	if m.handlesCheckboxShortcuts() {
-		shortcuts = slices.Concat(adoCheckboxShortcuts, shortcuts)
+	var shortcuts []shortcut
+	switch {
+	case m.isInInputMode():
+		shortcuts = shortcutsForInput(m.input)
+	case isInViews(m.state, registryViewStates):
+		shortcuts = m.commandRegistry.GetContextualShortcuts(m.state, m)
+	default:
+		shortcuts = shortcutsForView(m.state)
 	}
 	return slices.DeleteFunc(slices.Clone(shortcuts), func(sc shortcut) bool {
 		return slices.Contains(topBarOmittedShortcutKeys, sc.key)
@@ -408,7 +407,7 @@ const (
 	taskNavigationKeys = "j/k"
 	topBottomKeys      = "g/G"
 	closeKey           = "q"
-	filterKeys         = "0-9"
+	filterKeys         = typeFilterKeys
 )
 
 // topBarOmittedShortcutKeys are left out of the topbar but kept in the help:
@@ -416,85 +415,64 @@ const (
 // section.
 var topBarOmittedShortcutKeys = []string{laneNavigationKeys, taskNavigationKeys, filterKeys}
 
-var (
-	quitShortcut = shortcut{closeKey, "quit"}
-	// boardNavigationShortcuts lead so they survive truncation on narrow
-	// terminals, followed by ADO shortcuts, then the rest.
-	boardNavigationShortcuts = []shortcut{
-		{laneNavigationKeys, "lane"}, {taskNavigationKeys, "task"}, {"H/L", "move lane"}, {"enter", "view"}, {"tab", "focus"}, {"a", "new"},
+// shortcutsForInput lists the keys of an open prompt.
+func shortcutsForInput(input inputMode) []shortcut {
+	switch input {
+	case inputText, inputCommand:
+		return promptShortcuts
+	case inputTag:
+		return []shortcut{{"enter", "add tag"}, {"↑/↓", "pick"}, {"tab", "complete"}, {"esc", "cancel"}}
+	case inputSearch:
+		return []shortcut{{"enter", "apply"}, {"esc", "clear"}}
+	case inputConfirm:
+		return []shortcut{{"y", "yes"}, {"n/esc", "no"}}
+	default:
+		return nil
 	}
-	boardShortcuts = []shortcut{
-		{"e", "edit"}, {"d", "toggle done"}, {"x", "delete"}, {undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {visualModeKey, "select multiple"}, {"/", "search"},
-		{"r", "refresh"}, {"R", "auto-refresh"}, {"T", "toggle topbar"}, {".", "minimize lane"}, {"ctrl+b", "boards"}, {"ctrl+n", "next recent board"},
-		{"ctrl+m", "move board"}, {":", "command"}, {"?", "help"},
-	}
-	// adoCheckboxShortcuts lead the topbar on ADO cards so saving stays
-	// visible on narrow terminals, where later shortcuts are dropped.
-	adoCheckboxShortcuts = []shortcut{{checkboxSaveKey, "save checkboxes"}, {checkboxUndoChord, "discard checkboxes"}}
-	// markdownBoardShortcuts lead on markdown boards, as ADO's do on theirs.
-	markdownBoardShortcuts = []shortcut{{cardColorChord, "color card"}, {newSeparatorKey, "new separator"}}
-	adoBoardShortcuts      = []shortcut{
-		{"b", "new bug"}, {filterKeys, "filters (listed in the topbar)"}, {"U", "unassigned"}, {"v", "column/state lanes"}, {"c", "comments"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {keyOpenLocation, "open board in browser"}, {keyOpenReadOnly, "card as markdown"},
-	}
-)
+}
 
-// shortcutsForMode lists the keys available in a non-board mode. The board
-// (normal) mode is assembled by contextualShortcuts since it depends on the
-// board type.
-func shortcutsForMode(mode Mode) []shortcut {
-	switch mode {
-	case ModeInput, ModeCommand, ModeADOSetup:
-		return []shortcut{{"enter", "confirm"}, {"esc", "cancel"}, {taskNavigationKeys, "navigate lists"}}
-	case ModeVisual:
+// promptShortcuts are the keys of a text prompt, and of the ADO setup wizard built from them.
+var promptShortcuts = []shortcut{{"enter", "confirm"}, {"esc", "cancel"}, {taskNavigationKeys, "navigate lists"}}
+
+// shortcutsForView lists the keys available in a non-board view. The board
+// is assembled by contextualShortcuts since it depends on the board type.
+func shortcutsForView(view ViewState) []shortcut {
+	switch view {
+	case ViewADOSetup:
+		return promptShortcuts
+	case ViewVisual:
 		return []shortcut{
 			{"j/k", "extend"}, {visualMoveKey, "move to lane"}, {visualPriorityKey, "priority"}, {visualTagKey, "tag"},
 			{visualArchiveKey + "/" + visualDeleteKey, "archive"}, {"esc/" + visualModeKey, "exit"},
 		}
-	case ModeTag:
-		return []shortcut{{"enter", "add tag"}, {"↑/↓", "pick"}, {"tab", "complete"}, {"esc", "cancel"}}
-	case ModeSearch:
-		return []shortcut{{"enter", "apply"}, {"esc", "clear"}}
-	case ModeConfirm:
-		return []shortcut{{"y", "yes"}, {"n/esc", "no"}}
-	case ModeHelp:
+	case ViewHelp:
 		return []shortcut{{taskNavigationKeys, "scroll"}, {topBottomKeys, "top/bottom"}, {"?/q", "close help"}}
-	case ModeView:
-		return []shortcut{
-			{closeKey, "back"}, {taskNavigationKeys, "scroll"}, {"tab", "PRs & comments pane"}, {"J/K", "scroll comments"}, {"c", "comments view"}, {"l", "link my PR"},
-			{"H/L", "move lane"}, {"e", "edit"}, {"d", "toggle done"}, {"x", "delete"}, {undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"},
-			{keyOpenEditor, "editor"}, {keyOpenReadOnly, "card as markdown"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"ctrl+m", "move board"}, {"r", "refresh"},
-		}
-	case ModeFocus:
-		return []shortcut{
-			{"tab/q", "exit focus"}, {"enter", "open card"}, {taskNavigationKeys, "select"}, {laneNavigationKeys, "lane"}, {"H/L", "move lane"}, {"a", "new"}, {"b", "new bug"}, {"e", "edit"},
-			{undoKey, "undo"}, {redoKey, "redo"}, {checkboxToggleChord, "toggle checkbox"}, {"t", "tag"}, {"m", "mark"}, {cardColorChord, "color card"}, {newSeparatorKey, "new separator"}, {"c", "comments"}, {keyOpenReadOnly, "card as markdown"}, {keyOpenBrowser, "open card in browser"}, {copyURLChord, "copy card link"}, {copyPRLinksChord, "copy linked PRs"}, {"r", "refresh"},
-		}
-	case ModeBoardSelector:
+	case ViewBoardSelector:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "switch"}, {"space", "enable/disable"}, {"a", "new local board"}, {"A", "new ADO board"}, {closeKey, "close"}}
-	case ModeMoveBoard:
+	case ViewMoveBoard:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "move"}, {closeKey, "cancel"}}
-	case ModePRPicker:
+	case ViewPRPicker:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "link PR"}, {closeKey, "cancel"}}
-	case ModePATManager:
+	case ViewPATManager:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"a", "add"}, {"x", "delete"}, {"space", "reveal"}, {closeKey, "close"}}
-	case ModeLogs:
+	case ViewLogs:
 		return []shortcut{{taskNavigationKeys, "scroll"}, {topBottomKeys, "top/bottom"}, {"x", "clear"}, {closeKey, "close"}}
-	case ModeComments:
+	case ViewComments:
 		return []shortcut{{"a", "add comment"}, {taskNavigationKeys, "scroll"}, {topBottomKeys, "top/bottom"}, {closeKey, "close"}}
-	case ModeWiki:
+	case ViewWiki:
 		return []shortcut{
 			{taskNavigationKeys, "select page"}, {"l", "expand / step in"}, {"h", "collapse / step out"},
 			{"z", "expand / fold"}, {"Z", "expand / fold all beneath"}, {"enter", "read page"}, {"tab", "preview"},
 			{"space space", "find pages"}, {"space s g", "grep pages"}, {"f", "toggle favorite page"}, {"F", "favorite pages"},
-			{"ctrl+u/ctrl+f", "scroll preview"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"}, {keyOpenBrowser, "open page in browser"},
+			{keyHalfPageUp + "/" + keyHalfPageDown, "scroll preview"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"}, {keyOpenBrowser, "open page in browser"},
 			{"r", "refresh"}, {"R", "watch (auto refresh)"}, {"a", "add wiki"}, {"x", "remove wiki"}, {closeKey, "back to board"},
 		}
-	case ModeWikiView:
+	case ViewWikiPage:
 		return []shortcut{
 			{closeKey, "back to wikis"}, {taskNavigationKeys, "scroll"}, {topBottomKeys, "top"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"},
 			{keyOpenBrowser, "open page in browser"}, {"f", "toggle favorite page"}, {"F", "favorite pages"}, {"r", "refresh"}, {"R", "watch (auto refresh)"},
 		}
-	case ModeWikiPicker:
+	case ViewWikiPicker:
 		return []shortcut{
 			{"enter", "open page"}, {"↑/↓", "select"}, {"ctrl+n/ctrl+p", "select"}, {"ctrl+u/ctrl+d", "scroll preview"}, {"esc", "close"},
 		}
@@ -504,44 +482,46 @@ func shortcutsForMode(mode Mode) []shortcut {
 }
 
 func (m Model) modeName() string {
-	switch m.mode {
-	case ModeInput:
+	switch m.input {
+	case inputText:
 		return "INSERT"
-	case ModeCommand:
+	case inputCommand:
 		return "COMMAND"
-	case ModeConfirm:
+	case inputConfirm:
 		return "CONFIRM"
-	case ModeHelp:
-		return "HELP"
-	case ModeView:
-		return "VIEW"
-	case ModeTag:
+	case inputTag:
 		return "TAG"
-	case ModeSearch:
+	case inputSearch:
 		return "SEARCH"
-	case ModeBoardSelector:
+	}
+	switch m.state {
+	case ViewHelp:
+		return "HELP"
+	case ViewTask:
+		return "VIEW"
+	case ViewBoardSelector:
 		return "BOARDS"
-	case ModePATManager:
+	case ViewPATManager:
 		return "PATS"
-	case ModeADOSetup:
+	case ViewADOSetup:
 		return "ADO SETUP"
-	case ModeLogs:
+	case ViewLogs:
 		return "LOGS"
-	case ModeComments:
+	case ViewComments:
 		return "COMMENTS"
-	case ModeFocus:
+	case ViewFocus:
 		return "FOCUS"
-	case ModeVisual:
+	case ViewVisual:
 		return "VISUAL"
-	case ModeMoveBoard:
+	case ViewMoveBoard:
 		return "MOVE"
-	case ModePRPicker:
+	case ViewPRPicker:
 		return "LINK PR"
-	case ModeWiki:
+	case ViewWiki:
 		return "WIKI"
-	case ModeWikiView:
+	case ViewWikiPage:
 		return "WIKI PAGE"
-	case ModeWikiPicker:
+	case ViewWikiPicker:
 		return "WIKI SEARCH"
 	default:
 		return "NORMAL"

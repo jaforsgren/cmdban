@@ -85,10 +85,7 @@ type wikiState struct {
 	preview      bool
 	scroll       int
 	lastSync     time.Time
-	// returnMode is the wiki screen a prompt or confirmation was opened
-	// from.
-	returnMode  Mode
-	pendingEdit wikiEdit
+	pendingEdit  wikiEdit
 	// leader is the space-led key sequence typed so far.
 	leader          string
 	picker          wikiPicker
@@ -103,7 +100,6 @@ func newWikiState() wikiState {
 		pages:        make(map[wikiPageKey]azuredevops.WikiPageContent),
 		pageErrors:   make(map[wikiPageKey]error),
 		loadingPages: make(map[wikiPageKey]bool),
-		returnMode:   ModeWiki,
 	}
 }
 
@@ -140,27 +136,12 @@ type wikiPagePublishedMsg struct {
 	key wikiPageKey
 }
 
-func isWikiMode(mode Mode) bool {
-	return mode == ModeWiki || mode == ModeWikiView || mode == ModeWikiPicker
+func isWikiMode(mode ViewState) bool {
+	return mode == ViewWiki || mode == ViewWikiPage || mode == ViewWikiPicker
 }
 
 func isWikiInputAction(action string) bool {
 	return action == inputActionAddWiki || action == inputActionRemoveWiki || action == inputActionPublishWikiPage
-}
-
-// inputReturnMode is where cancelling a prompt or confirmation lands: the
-// wiki or task screen it came from, or the board.
-func (m Model) inputReturnMode() Mode {
-	if isWikiInputAction(m.inputAction) {
-		return m.wiki.returnMode
-	}
-	if m.inputAction == inputActionDelete {
-		return m.deleteReturnMode
-	}
-	if isBulkAction(m.inputAction) {
-		return ModeVisual
-	}
-	return ModeNormal
 }
 
 // lookupPAT resolves a stored PAT name to its token.
@@ -174,7 +155,7 @@ func (m Model) lookupPAT(name string) (string, error) {
 
 // openWiki switches to wiki mode, syncing the wikis the first time.
 func (m Model) openWiki() (tea.Model, tea.Cmd) {
-	m.mode = ModeWiki
+	m.setView(ViewWiki)
 	m.message = ""
 	if m.wiki.lastSync.IsZero() {
 		return m.syncWikis()
@@ -383,7 +364,7 @@ func wikiParentKeys(wiki string, page azuredevops.WikiPage) []wikiPageKey {
 // loadSelectedWikiPage fetches the selected page's content when a preview
 // or the page view is showing it and it isn't cached yet.
 func (m Model) loadSelectedWikiPage() (tea.Model, tea.Cmd) {
-	if !m.wiki.preview && m.mode != ModeWikiView {
+	if !m.wiki.preview && !m.isInView(ViewWikiPage) {
 		return m, nil
 	}
 	row, ok := m.selectedWikiPage()
@@ -428,13 +409,13 @@ func (m Model) handleWikiPageLoaded(msg wikiPageLoadedMsg) (tea.Model, tea.Cmd) 
 	if msg.err != nil {
 		m.wiki.pageErrors[msg.key] = msg.err
 		m.logs.LogError("Error loading wiki page", msg.key.path, msg.err)
-		if m.mode == ModeWikiPicker {
+		if m.isInView(ViewWikiPicker) {
 			m.refreshWikiPicker()
 		}
 		return m, nil
 	}
 	m.wiki.pages[msg.key] = msg.content
-	if m.mode == ModeWikiPicker {
+	if m.isInView(ViewWikiPicker) {
 		m.refreshWikiPicker()
 	}
 	return m, nil
@@ -450,7 +431,7 @@ func (m Model) openWikiPageView() (tea.Model, tea.Cmd) {
 	if _, ok := m.selectedWikiPage(); !ok {
 		return m, nil
 	}
-	m.mode = ModeWikiView
+	m.setView(ViewWikiPage)
 	m.wiki.scroll = 0
 	return m.loadSelectedWikiPage()
 }
@@ -494,14 +475,13 @@ func (m Model) toggleWikiFavorite() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) startAddWiki() (tea.Model, tea.Cmd) {
-	m.wiki.returnMode = ModeWiki
 	return m.startNewTaskInput(inputActionAddWiki, wikiURLPlaceholder)
 }
 
 // addWiki checks the URL by fetching the page tree before saving the wiki,
 // named after the page it points at.
 func (m Model) addWiki(rawURL string) (tea.Model, tea.Cmd) {
-	m.mode = ModeWiki
+	m.setView(ViewWiki)
 	location, err := azuredevops.ParseWikiURL(rawURL)
 	if err != nil {
 		statusCmd := m.setStatus("Invalid wiki URL: " + err.Error())
@@ -565,14 +545,13 @@ func (m Model) confirmRemoveWiki() (tea.Model, tea.Cmd) {
 		statusCmd := m.setStatus("Only a wiki's top line can be removed — select it with h")
 		return m, statusCmd
 	}
-	m.wiki.returnMode = m.mode
-	m.mode = ModeConfirm
+	m.input = inputConfirm
 	m.inputAction = inputActionRemoveWiki
 	return m, nil
 }
 
 func (m Model) removeSelectedWiki() (tea.Model, tea.Cmd) {
-	m.mode = m.wiki.returnMode
+	m.closeInput()
 	row, ok := m.selectedWikiRow()
 	if !ok {
 		return m, nil
@@ -646,8 +625,7 @@ func (m Model) handleWikiEditorFinished(msg wikiEditorFinishedMsg) (tea.Model, t
 	}
 	msg.edit.edited = string(edited)
 	m.wiki.pendingEdit = msg.edit
-	m.wiki.returnMode = m.mode
-	m.mode = ModeConfirm
+	m.input = inputConfirm
 	m.inputAction = inputActionPublishWikiPage
 	return m, nil
 }
@@ -655,7 +633,7 @@ func (m Model) handleWikiEditorFinished(msg wikiEditorFinishedMsg) (tea.Model, t
 // publishWikiEdit saves the edit to ADO. The temp file is only removed once
 // the page is saved, so a rejected edit isn't lost.
 func (m Model) publishWikiEdit() (tea.Model, tea.Cmd) {
-	m.mode = m.wiki.returnMode
+	m.closeInput()
 	edit := m.wiki.pendingEdit
 	m.wiki.pendingEdit = wikiEdit{}
 	statusCmd := m.setStatus(fmt.Sprintf("Publishing %q...", azuredevops.WikiPageTitle(edit.key.path)))
@@ -774,7 +752,7 @@ func (m Model) handleWikiMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.gPressed = false
 	switch {
 	case key.Matches(msg, m.keys.Escape), key.Matches(msg, m.keys.Quit):
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		m.message = ""
 	case key.Matches(msg, m.keys.Up):
 		return m.moveWikiSelection(-1)
@@ -815,7 +793,7 @@ func (m Model) handleWikiViewMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.gPressed = false
 	switch {
 	case key.Matches(msg, m.keys.Escape), key.Matches(msg, m.keys.Quit):
-		m.mode = ModeWiki
+		m.setView(ViewWiki)
 		m.wiki.scroll = 0
 	case key.Matches(msg, m.keys.Up):
 		return m.scrollWikiPage(-1)
@@ -832,7 +810,9 @@ func (m Model) handleWikiViewMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // handleWikiCommand runs :wiki — wiki mode, or with a URL, adding that wiki.
-func (m Model) handleWikiCommand(args []string) (tea.Model, tea.Cmd) {
+// handleWikiCommand opens wiki mode; with a URL it also adds that wiki page.
+func handleWikiCommand(m Model, args []string) (tea.Model, tea.Cmd) {
+	m.closeInput()
 	opened, openCmd := m.openWiki()
 	if len(args) == 0 {
 		return opened, openCmd

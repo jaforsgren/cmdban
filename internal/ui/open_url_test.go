@@ -58,10 +58,10 @@ func TestShiftOOnLocalBoardShowsMessage(t *testing.T) {
 }
 
 func TestCtrlOOpensSelectedADOCard(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
+	for _, mode := range []ViewState{ViewBoard, ViewFocus, ViewTask} {
 		opened := stubBrowser(t)
 		m := adoTestModel(t, adoTestConfig())
-		m.mode = mode
+		m.setView(mode)
 
 		got, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 
@@ -87,14 +87,13 @@ func stubClipboard(t *testing.T) *[]string {
 	return &copied
 }
 
-func TestYPCopiesSelectedADOCardURL(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
+func TestYCopiesSelectedADOCardURL(t *testing.T) {
+	for _, mode := range []ViewState{ViewBoard, ViewFocus, ViewTask} {
 		copied := stubClipboard(t)
 		m := adoTestModel(t, adoTestConfig())
-		m.mode = mode
+		m.setView(mode)
 
-		got, _ := m.Update(keyMsgFor("y"))
-		got, _ = got.(Model).Update(keyMsgFor("p"))
+		got, _ := m.Update(keyMsgFor(keyYank))
 
 		want := "https://dev.azure.com/org/proj/_workitems/edit/1"
 		if len(*copied) != 1 || (*copied)[0] != want {
@@ -106,15 +105,17 @@ func TestYPCopiesSelectedADOCardURL(t *testing.T) {
 	}
 }
 
-func TestYFollowedByOtherKeyDoesNotCopy(t *testing.T) {
+func TestShiftYCopiesSelectedCardTitle(t *testing.T) {
 	copied := stubClipboard(t)
 	m := adoTestModel(t, adoTestConfig())
+	want := m.selectedTask().Title
 
-	got, _ := m.Update(keyMsgFor("y"))
-	got, _ = got.(Model).Update(keyMsgFor("j"))
-	got.(Model).Update(keyMsgFor("p"))
+	got, _ := m.Update(keyMsgFor(keyYankTitle))
 
-	if len(*copied) != 0 {
-		t.Fatalf("copied %v, want nothing", *copied)
+	if len(*copied) != 1 || (*copied)[0] != want {
+		t.Fatalf("copied %v, want [%s]", *copied, want)
+	}
+	if got.(Model).message != "Copied "+want {
+		t.Fatalf("message = %q", got.(Model).message)
 	}
 }

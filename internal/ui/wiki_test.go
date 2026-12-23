@@ -39,7 +39,7 @@ func wikiTestModel(t *testing.T, cfg *config.Config) Model {
 	t.Helper()
 	m := adoTestModel(t, cfg)
 	m.patStore = &pat.Store{PATs: []pat.Entry{{Name: "work", Token: "secret"}}}
-	m.mode = ModeWiki
+	m.setView(ViewWiki)
 	m = update(t, m, wikiTreeLoadedMsg{wiki: wikiID(cfg.Wikis[0]), root: wikiTestTree()})
 	m.wiki.trees[wikiID(cfg.Wikis[1])] = wikiTree{loading: true}
 	return m
@@ -72,15 +72,14 @@ func selectedTitle(t *testing.T, m Model) string {
 
 func runCommand(t *testing.T, m Model, command string) (Model, tea.Cmd) {
 	t.Helper()
-	got, cmd := m.handleCommand(command)
-	return got.(Model), cmd
+	return runCommandLine(m, command)
 }
 
 func TestWikiCommandAndShortAliasOpenWikiMode(t *testing.T) {
 	for _, command := range []string{"wiki", "w"} {
 		m, _ := runCommand(t, adoTestModel(t, wikiTestConfig()), command)
-		if m.mode != ModeWiki {
-			t.Errorf(":%s mode = %v, want ModeWiki", command, m.mode)
+		if !m.isInView(ViewWiki) {
+			t.Errorf(":%s mode = %v, want ViewWiki", command, m.state)
 		}
 	}
 }
@@ -191,16 +190,16 @@ func TestTabPreviewsTheSelectedPage(t *testing.T) {
 func TestEnterReadsThePageAndQGoesBackToTheTree(t *testing.T) {
 	m := wikiTestModel(t, wikiTestConfig())
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	if m.mode != ModeWikiView {
-		t.Fatalf("mode = %v, want ModeWikiView", m.mode)
+	if !m.isInView(ViewWikiPage) {
+		t.Fatalf("mode = %v, want ViewWikiPage", m.state)
 	}
 	m = pressKey(t, m, "q")
-	if m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want q to return to the wiki tree", m.mode)
+	if !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want q to return to the wiki tree", m.state)
 	}
 	m = pressKey(t, m, "q")
-	if m.mode != ModeNormal {
-		t.Fatalf("mode = %v, want q in the tree to return to the board", m.mode)
+	if !m.isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want q in the tree to return to the board", m.state)
 	}
 }
 
@@ -233,12 +232,12 @@ func TestWikiModeLeavesTheBoardsOut(t *testing.T) {
 
 func TestEscapeFromTheAddWikiPromptReturnsToWikiMode(t *testing.T) {
 	m := pressKey(t, wikiTestModel(t, wikiTestConfig()), "a")
-	if m.mode != ModeInput || m.displayMode() != ModeWiki {
-		t.Fatalf("mode = %v, display = %v; want the prompt over the wiki screen", m.mode, m.displayMode())
+	if m.input != inputText || m.state != ViewWiki {
+		t.Fatalf("mode = %v, display = %v; want the prompt over the wiki screen", m.state, m.state)
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	if m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want ModeWiki", m.mode)
+	if !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want ViewWiki", m.state)
 	}
 }
 
@@ -274,14 +273,14 @@ func TestXRemovesAWikiAfterConfirming(t *testing.T) {
 	cfg := savableConfig(t, wikiTestConfig())
 	cfg.Wikis = wikiTestConfig().Wikis
 	m := pressKey(t, wikiTestModel(t, cfg), "x")
-	if m.mode != ModeConfirm || !strings.Contains(m.renderFooter(), "Remove wiki \"Krav\"") {
-		t.Fatalf("mode = %v, footer = %q; want a removal confirmation", m.mode, m.renderFooter())
+	if m.input != inputConfirm || !strings.Contains(m.renderFooter(), "Remove wiki \"Krav\"") {
+		t.Fatalf("mode = %v, footer = %q; want a removal confirmation", m.state, m.renderFooter())
 	}
 
 	m = pressKey(t, m, "y")
 
-	if m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want ModeWiki", m.mode)
+	if !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want ViewWiki", m.state)
 	}
 	if got := rowTitles(m); !slices.Equal(got, []string{"Guides"}) {
 		t.Fatalf("rows = %v, want only Guides left", got)
@@ -290,8 +289,8 @@ func TestXRemovesAWikiAfterConfirming(t *testing.T) {
 
 func TestXOnASubPageDoesNotRemoveAnything(t *testing.T) {
 	m := pressKey(t, pressKey(t, pressKey(t, wikiTestModel(t, wikiTestConfig()), "l"), "j"), "x")
-	if m.mode != ModeWiki || len(m.config.Wikis) != 2 {
-		t.Fatalf("mode = %v, wikis = %d; want nothing removed", m.mode, len(m.config.Wikis))
+	if !m.isInView(ViewWiki) || len(m.config.Wikis) != 2 {
+		t.Fatalf("mode = %v, wikis = %d; want nothing removed", m.state, len(m.config.Wikis))
 	}
 }
 
@@ -316,8 +315,8 @@ func TestAnUnchangedWikiEditIsNotPublished(t *testing.T) {
 
 	m = update(t, m, wikiEditorFinishedMsg{edit: edit})
 
-	if m.mode != ModeWiki || m.message != "No changes to publish" {
-		t.Fatalf("mode = %v, message = %q; want nothing to publish", m.mode, m.message)
+	if !m.isInView(ViewWiki) || m.message != "No changes to publish" {
+		t.Fatalf("mode = %v, message = %q; want nothing to publish", m.state, m.message)
 	}
 }
 
@@ -327,16 +326,16 @@ func TestAChangedWikiEditAsksBeforePublishing(t *testing.T) {
 
 	m = update(t, m, wikiEditorFinishedMsg{edit: edit})
 
-	if m.mode != ModeConfirm || m.displayMode() != ModeWiki {
-		t.Fatalf("mode = %v, display = %v; want a confirmation over the wiki screen", m.mode, m.displayMode())
+	if m.input != inputConfirm || m.state != ViewWiki {
+		t.Fatalf("mode = %v, display = %v; want a confirmation over the wiki screen", m.state, m.state)
 	}
 	if !strings.Contains(m.renderFooter(), "Publish your changes to \"Krav\"") {
 		t.Fatalf("footer = %q, want the publish prompt", m.renderFooter())
 	}
 
 	m = pressKey(t, m, "n")
-	if m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want ModeWiki after declining", m.mode)
+	if !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want ViewWiki after declining", m.state)
 	}
 	if _, err := os.Stat(edit.tempPath); !os.IsNotExist(err) {
 		t.Fatalf("temp file still exists after discarding the edit (err = %v)", err)
@@ -345,11 +344,11 @@ func TestAChangedWikiEditAsksBeforePublishing(t *testing.T) {
 
 func TestHelpFromWikiModeReturnsToWikiMode(t *testing.T) {
 	m := pressKey(t, wikiTestModel(t, wikiTestConfig()), "?")
-	if m.mode != ModeHelp {
-		t.Fatalf("mode = %v, want ModeHelp", m.mode)
+	if !m.isInView(ViewHelp) {
+		t.Fatalf("mode = %v, want ViewHelp", m.state)
 	}
-	if m = pressKey(t, m, "q"); m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want ModeWiki", m.mode)
+	if m = pressKey(t, m, "q"); !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want ViewWiki", m.state)
 	}
 }
 
@@ -410,8 +409,8 @@ func pickerLabels(m Model) []string {
 
 func TestSpaceSpaceOpensThePageFinderListingEveryPage(t *testing.T) {
 	m := typeInto(t, wikiTestModel(t, wikiTestConfig()), "  ")
-	if m.mode != ModeWikiPicker || m.wiki.picker.kind != wikiPickerFindPages {
-		t.Fatalf("mode = %v, kind = %v; want the page finder", m.mode, m.wiki.picker.kind)
+	if !m.isInView(ViewWikiPicker) || m.wiki.picker.kind != wikiPickerFindPages {
+		t.Fatalf("mode = %v, kind = %v; want the page finder", m.state, m.wiki.picker.kind)
 	}
 	want := []string{"Krav", "Krav › Insurify", "Krav › Insurify › SIE", "Krav › Insurify › Regler", "Krav › Pay later"}
 	if got := pickerLabels(m); !slices.Equal(got, want) {
@@ -428,8 +427,8 @@ func TestPageFinderFuzzyMatchesBreadcrumbs(t *testing.T) {
 
 func TestSpaceFollowedByAnotherKeyCancelsTheLeader(t *testing.T) {
 	m := typeInto(t, wikiTestModel(t, wikiTestConfig()), " q")
-	if m.mode != ModeWiki || m.wiki.leader != "" {
-		t.Fatalf("mode = %v, leader = %q; want the sequence dropped without leaving wiki mode", m.mode, m.wiki.leader)
+	if !m.isInView(ViewWiki) || m.wiki.leader != "" {
+		t.Fatalf("mode = %v, leader = %q; want the sequence dropped without leaving wiki mode", m.state, m.wiki.leader)
 	}
 }
 
@@ -437,8 +436,8 @@ func TestEnterOnAFoundPageRevealsItInTheTreeAndReadsIt(t *testing.T) {
 	m := typeInto(t, wikiTestModel(t, wikiTestConfig()), "  regler")
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 
-	if m.mode != ModeWikiView {
-		t.Fatalf("mode = %v, want the page view", m.mode)
+	if !m.isInView(ViewWikiPage) {
+		t.Fatalf("mode = %v, want the page view", m.state)
 	}
 	if got := selectedTitle(t, m); got != "Regler" {
 		t.Fatalf("selected = %q, want Regler", got)
@@ -450,8 +449,8 @@ func TestEnterOnAFoundPageRevealsItInTheTreeAndReadsIt(t *testing.T) {
 
 func TestEscClosesThePickerBackToTheTree(t *testing.T) {
 	m := typeInto(t, wikiTestModel(t, wikiTestConfig()), "  ")
-	if m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc}); m.mode != ModeWiki {
-		t.Fatalf("mode = %v, want ModeWiki", m.mode)
+	if m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc}); !m.isInView(ViewWiki) {
+		t.Fatalf("mode = %v, want ViewWiki", m.state)
 	}
 }
 
@@ -460,8 +459,8 @@ func TestSpaceSGReadsEveryPageAndGrepsTheirLines(t *testing.T) {
 	m = pressKey(t, pressKey(t, m, " "), "s")
 	got, cmd := m.Update(keyMsgFor("g"))
 	m = got.(Model)
-	if m.mode != ModeWikiPicker || m.wiki.picker.kind != wikiPickerGrep || cmd == nil {
-		t.Fatalf("mode = %v, kind = %v, cmd = %v; want grep fetching the pages", m.mode, m.wiki.picker.kind, cmd)
+	if !m.isInView(ViewWikiPicker) || m.wiki.picker.kind != wikiPickerGrep || cmd == nil {
+		t.Fatalf("mode = %v, kind = %v, cmd = %v; want grep fetching the pages", m.state, m.wiki.picker.kind, cmd)
 	}
 	if len(m.wiki.loadingPages) != 5 {
 		t.Fatalf("loading %d pages, want all 5", len(m.wiki.loadingPages))
@@ -583,8 +582,8 @@ func TestFOnAFavoriteUnmarksIt(t *testing.T) {
 func TestShiftFListsOnlyFavoritePages(t *testing.T) {
 	m := typeInto(t, favoritesTestModel(t), "llljfjfF")
 
-	if m.mode != ModeWikiPicker || m.wiki.picker.kind != wikiPickerFavorites {
-		t.Fatalf("mode = %v, kind = %v; want the favorites picker", m.mode, m.wiki.picker.kind)
+	if !m.isInView(ViewWikiPicker) || m.wiki.picker.kind != wikiPickerFavorites {
+		t.Fatalf("mode = %v, kind = %v; want the favorites picker", m.state, m.wiki.picker.kind)
 	}
 	want := []string{"Krav › Insurify › SIE", "Krav › Insurify › Regler"}
 	if got := pickerLabels(m); !slices.Equal(got, want) {
@@ -599,8 +598,8 @@ func TestEnterOnAFavoriteReadsIt(t *testing.T) {
 	m := typeInto(t, favoritesTestModel(t), "ljjfggF")
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 
-	if m.mode != ModeWikiView || selectedTitle(t, m) != "Pay later" {
-		t.Fatalf("mode = %v, selected = %q; want Pay later read", m.mode, selectedTitle(t, m))
+	if !m.isInView(ViewWikiPage) || selectedTitle(t, m) != "Pay later" {
+		t.Fatalf("mode = %v, selected = %q; want Pay later read", m.state, selectedTitle(t, m))
 	}
 }
 
@@ -610,11 +609,11 @@ func TestFavoritesWorkFromThePageView(t *testing.T) {
 	if !m.config.Wikis[0].IsFavorite("/Krav") {
 		t.Fatalf("favorites = %v, want the read page marked", m.config.Wikis[0].Favorites)
 	}
-	if m = pressKey(t, m, "F"); m.mode != ModeWikiPicker {
-		t.Fatalf("mode = %v, want the favorites picker", m.mode)
+	if m = pressKey(t, m, "F"); !m.isInView(ViewWikiPicker) {
+		t.Fatalf("mode = %v, want the favorites picker", m.state)
 	}
-	if m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc}); m.mode != ModeWikiView {
-		t.Fatalf("mode = %v, want back on the page view", m.mode)
+	if m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc}); !m.isInView(ViewWikiPage) {
+		t.Fatalf("mode = %v, want back on the page view", m.state)
 	}
 }
 

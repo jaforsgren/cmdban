@@ -48,8 +48,8 @@ func (m Model) openComments() (tea.Model, tea.Cmd) {
 		statusCmd := m.setStatus("Comments are only available on Azure DevOps boards")
 		return m, statusCmd
 	}
-	m.commentsReturnMode = m.mode
-	m.mode = ModeComments
+	m.commentsReturnMode = m.state
+	m.setView(ViewComments)
 	return m.startLoadingComments(t)
 }
 
@@ -132,7 +132,7 @@ func (m Model) handleCommentsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "a":
 		return m.openCommentEditor()
 	case "esc", "q":
-		m.mode = m.commentsReturnMode
+		m.setView(m.commentsReturnMode)
 	}
 	return m, nil
 }

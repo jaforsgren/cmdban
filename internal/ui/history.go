@@ -26,10 +26,6 @@ type historyAppliedMsg struct {
 	err   error
 }
 
-func (m Model) handlesHistoryKeys() bool {
-	return m.mode == ModeNormal || m.mode == ModeFocus || m.mode == ModeView
-}
-
 func (m Model) undoLastChange() (tea.Model, tea.Cmd) {
 	return m.applyHistory(undoVerb, m.taskService().History().Undo)
 }

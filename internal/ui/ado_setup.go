@@ -72,7 +72,7 @@ func (m Model) startADOSetup() (tea.Model, tea.Cmd) {
 		return m, statusCmd
 	}
 	m.adoSetup = adoSetupState{step: adoSetupStepSelectPAT}
-	m.mode = ModeInput
+	m.input = inputText
 	m.inputAction = "ado-url"
 	m.textInput.Reset()
 	m.textInput.Placeholder = "Paste ADO board/backlog URL, or Enter to pick manually..."
@@ -91,7 +91,7 @@ func (m Model) editADOBoard(board config.Board, edit boardEdit) (tea.Model, tea.
 	}
 	m.adoSetup = adoSetupStateFor(board, m.patStore.Names())
 	m.adoSetup.editing = &edit
-	m.mode = ModeADOSetup
+	m.setView(ViewADOSetup)
 	return m, nil
 }
 
@@ -175,7 +175,7 @@ func parseADOBoardURL(raw string) (org, project, team, boardLevel string, isBack
 
 func (m Model) handleADOSetupMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "esc" || msg.String() == "q" {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		return m, nil
 	}
 
@@ -354,13 +354,13 @@ func (m Model) handleADOIterationsDiscovered(iterations []azuredevops.Iteration)
 	m.adoSetup.loading = false
 	m.adoSetup.iterations = iterations
 	m.adoSetup.selectorIndex = iterationSelectorIndex(iterations, m.adoSetup.iteration)
-	m.mode = ModeADOSetup
+	m.setView(ViewADOSetup)
 	return m, nil
 }
 
 func (m Model) enterBoardNameStep() (tea.Model, tea.Cmd) {
 	m.adoSetup.step = adoSetupStepEnterBoardName
-	m.mode = ModeInput
+	m.input = inputText
 	m.inputAction = "ado-board-name"
 	m.textInput.Reset()
 	m.textInput.SetValue(m.adoSetup.boardName)
@@ -391,12 +391,12 @@ func (m Model) saveADOBoard(boardName string) (tea.Model, tea.Cmd) {
 	}
 	board := adoBoardFromSetup(setup, boardName, existing)
 	if err := m.storeADOBoard(board); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error saving board", err)
 		return m, statusCmd
 	}
 	if err := m.config.Save(); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error saving config", err)
 		return m, statusCmd
 	}
@@ -637,7 +637,7 @@ func (m Model) handleADOOrgsDiscoveryFailed(err error) (tea.Model, tea.Cmd) {
 	m.adoSetup.loadError = "Could not fetch organisations: " + err.Error()
 	m.logs.LogError("Could not fetch organisations", "", err)
 	m.adoSetup.step = adoSetupStepSelectOrg
-	m.mode = ModeInput
+	m.input = inputText
 	m.inputAction = "ado-org-name"
 	m.textInput.Reset()
 	m.textInput.Placeholder = "Organisation name (e.g. myorg)..."

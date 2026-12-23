@@ -95,8 +95,8 @@ func TestOpenCommentsLocalBoardShowsMessage(t *testing.T) {
 	got, cmd := m.openComments()
 	updated := got.(Model)
 
-	if updated.mode == ModeComments {
-		t.Fatalf("mode = ModeComments, want unchanged for a local board")
+	if updated.isInView(ViewComments) {
+		t.Fatalf("mode = ViewComments, want unchanged for a local board")
 	}
 	if !isStatusOnly(cmd) {
 		t.Fatalf("cmd = %v, want nil for a local board", cmd)
@@ -123,8 +123,8 @@ func TestOpenCommentsADOBoardStartsLoading(t *testing.T) {
 	got, cmd := m.openComments()
 	updated := got.(Model)
 
-	if updated.mode != ModeComments {
-		t.Fatalf("mode = %v, want ModeComments", updated.mode)
+	if !updated.isInView(ViewComments) {
+		t.Fatalf("mode = %v, want ViewComments", updated.state)
 	}
 	if !updated.commentsLoading {
 		t.Fatalf("commentsLoading = false, want true")
@@ -283,11 +283,10 @@ func TestTagGroupColorsGroupsByParent(t *testing.T) {
 func TestHandleCommandLogsOpensLogsMode(t *testing.T) {
 	m := newTestModel(t)
 
-	got, _ := m.handleCommand("logs")
-	updated := got.(Model)
+	updated, _ := runCommandLine(m, "logs")
 
-	if updated.mode != ModeLogs {
-		t.Fatalf("mode = %v, want ModeLogs", updated.mode)
+	if !updated.isInView(ViewLogs) {
+		t.Fatalf("mode = %v, want ViewLogs", updated.state)
 	}
 }
 
@@ -312,7 +311,7 @@ func TestErrMsgIsRecordedInLogs(t *testing.T) {
 func TestLogsClearEmptiesBuffer(t *testing.T) {
 	m := newTestModel(t)
 	m.logs.LogError("op", "", errBoom)
-	m.mode = ModeLogs
+	m.setView(ViewLogs)
 
 	got, _ := m.handleLogsMode(keyMsgFor("x"))
 	updated := got.(Model)
@@ -344,8 +343,8 @@ func TestStartMoveBoardNoTaskSelectedShowsMessage(t *testing.T) {
 	got, cmd := m.startMoveBoard()
 	updated := got.(Model)
 
-	if updated.mode != ModeNormal {
-		t.Fatalf("mode = %v, want ModeNormal", updated.mode)
+	if !updated.isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want ViewBoard", updated.state)
 	}
 	if updated.message == "" {
 		t.Fatalf("message = %q, want an explanation", updated.message)
@@ -365,8 +364,8 @@ func TestStartMoveBoardNoOtherBoardsShowsMessage(t *testing.T) {
 	got, _ := m.startMoveBoard()
 	updated := got.(Model)
 
-	if updated.mode != ModeNormal {
-		t.Fatalf("mode = %v, want ModeNormal", updated.mode)
+	if !updated.isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want ViewBoard", updated.state)
 	}
 	if updated.message == "" {
 		t.Fatalf("message = %q, want an explanation", updated.message)
@@ -381,8 +380,8 @@ func TestStartMoveBoardEntersMoveBoardMode(t *testing.T) {
 	got, _ := m.startMoveBoard()
 	updated := got.(Model)
 
-	if updated.mode != ModeMoveBoard {
-		t.Fatalf("mode = %v, want ModeMoveBoard", updated.mode)
+	if !updated.isInView(ViewMoveBoard) {
+		t.Fatalf("mode = %v, want ViewMoveBoard", updated.state)
 	}
 }
 
@@ -427,8 +426,8 @@ func TestMoveTaskToBoardMovesFileToDestination(t *testing.T) {
 	got, cmd := m.moveTaskToBoard(&cfg.Boards[1])
 	updated := got.(Model)
 
-	if updated.mode != ModeNormal {
-		t.Fatalf("mode = %v, want ModeNormal", updated.mode)
+	if !updated.isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want ViewBoard", updated.state)
 	}
 	if cmd == nil {
 		t.Fatalf("cmd = nil, want a move command")

@@ -130,11 +130,11 @@ func TestTagCandidatesOnADOBoardOnlyOfferWorkItemTags(t *testing.T) {
 func TestTagModeOnADOBoardListsTagsBeforeTyping(t *testing.T) {
 	m := adoTagTestModel(t)
 
-	got, _ := m.handleNormalMode(keyMsgFor("t"))
+	got, _ := m.Update(keyMsgFor("t"))
 	updated := got.(Model)
 
-	if updated.mode != ModeTag {
-		t.Fatalf("mode = %v, want ModeTag on an ADO board", updated.mode)
+	if updated.input != inputTag {
+		t.Fatalf("mode = %v, want the tag prompt on an ADO board", updated.state)
 	}
 	if want := []string{"otel"}; !reflect.DeepEqual(updated.tagAutocomplete.matches, want) {
 		t.Fatalf("matches = %v, want %v", updated.tagAutocomplete.matches, want)
@@ -152,8 +152,8 @@ func TestTagModeEnterAddsSelectedSuggestion(t *testing.T) {
 	got, _ = got.(Model).handleTagMode(tea.KeyMsg{Type: tea.KeyDown})
 	got, cmd := got.(Model).handleTagMode(tea.KeyMsg{Type: tea.KeyEnter})
 
-	if got.(Model).mode != ModeNormal {
-		t.Fatalf("mode = %v, want ModeNormal after enter", got.(Model).mode)
+	if !got.(Model).isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want ViewBoard after enter", got.(Model).state)
 	}
 	if cmd == nil {
 		t.Fatal("cmd = nil, want a save command")

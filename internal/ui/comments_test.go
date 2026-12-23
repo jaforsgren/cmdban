@@ -33,19 +33,19 @@ func withLoadedComments(m Model, comments []azuredevops.Comment) Model {
 
 func TestCommentsKeyOpensViewAndReturnsToPreviousMode(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	m = pressKey(t, m, "c")
-	if m.mode != ModeComments {
-		t.Fatalf("mode = %v, want ModeComments", m.mode)
+	if !m.isInView(ViewComments) {
+		t.Fatalf("mode = %v, want ViewComments", m.state)
 	}
 	if m.commentsWorkItemID != m.selectedTask().ADOItemID || !m.commentsLoading {
 		t.Fatalf("comments state = (id %d, loading %v), want loading for the selected task", m.commentsWorkItemID, m.commentsLoading)
 	}
 
 	m = pressKey(t, m, "q")
-	if m.mode != ModeView {
-		t.Fatalf("mode = %v after q, want ModeView", m.mode)
+	if !m.isInView(ViewTask) {
+		t.Fatalf("mode = %v after q, want ViewTask", m.state)
 	}
 }
 
@@ -55,8 +55,8 @@ func TestCommentsKeyOnLocalBoardShowsMessage(t *testing.T) {
 
 	m = pressKey(t, m, "c")
 
-	if m.mode == ModeComments || m.message == "" {
-		t.Fatalf("mode = %v, message = %q; want to stay put with an explanation", m.mode, m.message)
+	if m.isInView(ViewComments) || m.message == "" {
+		t.Fatalf("mode = %v, message = %q; want to stay put with an explanation", m.state, m.message)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestCommentsViewScrollIsClamped(t *testing.T) {
 
 func TestTabInTaskViewTogglesCommentsPane(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = withLoadedComments(got.(Model), testComments(2))
@@ -106,7 +106,7 @@ func TestTabInTaskViewTogglesCommentsPane(t *testing.T) {
 
 func TestLeavingTaskViewClosesCommentsPane(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 	m.viewCommentsPane = true
 
 	m = pressKey(t, m, "q")
@@ -118,7 +118,7 @@ func TestLeavingTaskViewClosesCommentsPane(t *testing.T) {
 
 func TestCommentsPaneScrollKeysAreClamped(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = withLoadedComments(got.(Model), testComments(20))
 
@@ -161,7 +161,7 @@ func TestLocalTaskViewFillsTerminalHeight(t *testing.T) {
 	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.width, m.height = testWidth, testHeight
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday, FilePath: path})
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	if got := lipgloss.Height(m.View()); got != testHeight {
 		t.Fatalf("View() height = %d, want %d", got, testHeight)

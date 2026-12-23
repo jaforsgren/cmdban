@@ -55,7 +55,7 @@ func checkboxNumberForKey(keyName string) (int, bool) {
 // false for keys that should answer the prompt instead.
 func (m Model) handleCheckboxChord(keyName string) (tea.Model, tea.Cmd, bool) {
 	if number, ok := checkboxNumberForKey(keyName); ok {
-		m.mode = m.inputReturnMode()
+		m.closeInput()
 		updated, cmd := m.toggleCheckbox(number)
 		return updated, cmd, true
 	}
@@ -63,7 +63,7 @@ func (m Model) handleCheckboxChord(keyName string) (tea.Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	if keyName == checkboxDiscardKey {
-		m.mode = m.inputReturnMode()
+		m.closeInput()
 		updated, cmd := m.discardCheckboxDraft()
 		return updated, cmd, true
 	}
@@ -76,7 +76,7 @@ func (m Model) handlesCheckboxShortcuts() bool {
 	if !m.config.IsADOBoard() {
 		return false
 	}
-	return m.mode == ModeNormal || m.mode == ModeView || m.mode == ModeFocus
+	return m.isInView(ViewBoard) || m.isInView(ViewTask) || m.isInView(ViewFocus)
 }
 
 func (m Model) toggleCheckbox(number int) (tea.Model, tea.Cmd) {

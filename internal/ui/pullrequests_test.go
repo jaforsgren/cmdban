@@ -23,7 +23,7 @@ func testPRSummary() azuredevops.PullRequestSummary {
 func taskViewModel(t *testing.T) Model {
 	t.Helper()
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 	return m
 }
 
@@ -80,20 +80,20 @@ func TestPullRequestStatusLineShowsRejectionsAndDraft(t *testing.T) {
 func TestLinkKeyOpensPickerForADOTask(t *testing.T) {
 	m := pressKey(t, taskViewModel(t), "l")
 
-	if m.mode != ModePRPicker || !m.prPicker.loading || m.prPicker.workItemID != 1 {
-		t.Fatalf("mode = %v, picker = %+v; want a loading picker for #1", m.mode, m.prPicker)
+	if !m.isInView(ViewPRPicker) || !m.prPicker.loading || m.prPicker.workItemID != 1 {
+		t.Fatalf("mode = %v, picker = %+v; want a loading picker for #1", m.state, m.prPicker)
 	}
 }
 
 func TestLinkKeyOnLocalTaskShowsMessage(t *testing.T) {
 	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday})
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	m = pressKey(t, m, "l")
 
-	if m.mode != ModeView || m.message == "" {
-		t.Fatalf("mode = %v, message = %q; want to stay in the view with an explanation", m.mode, m.message)
+	if !m.isInView(ViewTask) || m.message == "" {
+		t.Fatalf("mode = %v, message = %q; want to stay in the view with an explanation", m.state, m.message)
 	}
 }
 
@@ -116,16 +116,16 @@ func TestPRPickerNavigatesAndLinksSelection(t *testing.T) {
 	got, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = got.(Model)
 
-	if cmd == nil || m.mode != ModeView || !strings.Contains(m.message, "#20") {
-		t.Fatalf("cmd = %v, mode = %v, message = %q; want PR #20 being linked", cmd, m.mode, m.message)
+	if cmd == nil || !m.isInView(ViewTask) || !strings.Contains(m.message, "#20") {
+		t.Fatalf("cmd = %v, mode = %v, message = %q; want PR #20 being linked", cmd, m.state, m.message)
 	}
 }
 
 func TestPRPickerEscapeReturnsToTaskView(t *testing.T) {
 	m := pressKey(t, pickerWithPRs(t), "q")
 
-	if m.mode != ModeView {
-		t.Fatalf("mode = %v, want ModeView", m.mode)
+	if !m.isInView(ViewTask) {
+		t.Fatalf("mode = %v, want ViewTask", m.state)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestPRPickerEnterWhileLoadingDoesNothing(t *testing.T) {
 
 	got, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 
-	if cmd != nil || got.(Model).mode != ModePRPicker {
+	if cmd != nil || !got.(Model).isInView(ViewPRPicker) {
 		t.Fatal("enter while loading should be ignored")
 	}
 }
@@ -165,29 +165,27 @@ func TestFormatPRLinksListsRepositoryLinksUnderCardTitle(t *testing.T) {
 	}
 }
 
-func TestYRFetchesLinkedPRLinksForADOCard(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeFocus, ModeView} {
+func TestPRLinksCommandFetchesLinkedPRLinksForADOCard(t *testing.T) {
+	for _, mode := range []ViewState{ViewBoard, ViewFocus, ViewTask} {
 		m := adoTestModel(t, adoTestConfig())
-		m.mode = mode
+		m.setView(mode)
 
-		got, _ := m.Update(keyMsgFor("y"))
-		got, cmd := got.(Model).Update(keyMsgFor("r"))
+		got, cmd := runCommandLine(m, "prlinks")
 
-		if cmd == nil || got.(Model).message != "Fetching linked PRs..." {
-			t.Fatalf("mode %v: cmd = %v, message = %q; want a fetch", mode, cmd, got.(Model).message)
+		if cmd == nil || got.message != "Fetching linked PRs..." {
+			t.Fatalf("mode %v: cmd = %v, message = %q; want a fetch", mode, cmd, got.message)
 		}
 	}
 }
 
-func TestYROnLocalTaskShowsMessage(t *testing.T) {
+func TestPRLinksCommandOnLocalTaskShowsMessage(t *testing.T) {
 	m := newTestModel(t, withConfig(&config.Config{CurrentBoard: "local", Boards: []config.Board{{Name: "local"}}}))
 	m.board.AddTask(&task.Task{ID: "1", Title: "local", Status: task.StatusToday})
 
-	m = pressKey(t, m, "y")
-	got, cmd := m.Update(keyMsgFor("r"))
+	got, cmd := runCommandLine(m, "prlinks")
 
-	if !isStatusOnly(cmd) || got.(Model).message != "Only Azure DevOps work items have linked PRs" {
-		t.Fatalf("cmd = %v, message = %q; want no fetch and an explanation", cmd, got.(Model).message)
+	if !isStatusOnly(cmd) || got.message != "Only Azure DevOps work items have linked PRs" {
+		t.Fatalf("cmd = %v, message = %q; want no fetch and an explanation", cmd, got.message)
 	}
 }
 

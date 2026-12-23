@@ -194,7 +194,7 @@ func boardSelectorModel(t *testing.T, boards ...config.Board) Model {
 	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
 	m.patStore = &pat.Store{PATs: []pat.Entry{{Name: "personal"}, {Name: "work"}}}
-	m.mode = ModeBoardSelector
+	m.setView(ViewBoardSelector)
 	m.boardSelectorIndex = len(boards) - 1
 	return m
 }
@@ -204,8 +204,8 @@ func TestBoardSelectorEditOnADOBoardStartsPrefilledWizard(t *testing.T) {
 
 	m = pressKey(t, m, "e")
 
-	if m.mode != ModeADOSetup || m.adoSetup.step != adoSetupStepSelectPAT {
-		t.Fatalf("mode=%v step=%v, want ADO setup at PAT step", m.mode, m.adoSetup.step)
+	if !m.isInView(ViewADOSetup) || m.adoSetup.step != adoSetupStepSelectPAT {
+		t.Fatalf("mode=%v step=%v, want ADO setup at PAT step", m.state, m.adoSetup.step)
 	}
 	if edit := m.adoSetup.editing; edit == nil || *edit != (boardEdit{index: 1, name: "team-sprint"}) || m.adoSetup.selectorIndex != 1 {
 		t.Fatalf("editing=%+v selectorIndex=%d, want board 1 team-sprint preselecting work", edit, m.adoSetup.selectorIndex)
@@ -273,8 +273,8 @@ func TestSaveEditedADOBoardWithDuplicateNameEditsSelectedBoardOnly(t *testing.T)
 	updated, _ := m.saveADOBoard("team-sprint")
 	m = updated.(Model)
 
-	if m.mode != ModeInput || m.inputAction != "ado-board-name" || m.inputError == "" {
-		t.Fatalf("mode=%v action=%q error=%q, want name prompt reopened with an error", m.mode, m.inputAction, m.inputError)
+	if m.input != inputText || m.inputAction != "ado-board-name" || m.inputError == "" {
+		t.Fatalf("mode=%v action=%q error=%q, want name prompt reopened with an error", m.state, m.inputAction, m.inputError)
 	}
 	if m.config.Boards[0].AzureDevOps.Team != "Change Requests" || m.config.Boards[1].AzureDevOps.Iteration != second.AzureDevOps.Iteration {
 		t.Fatal("a board changed although the name was rejected")
@@ -335,8 +335,8 @@ func TestBoardSelectorRenameRenamesOnlyAndStaysInSwitcher(t *testing.T) {
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = updated.(Model)
 
-	if m.mode != ModeBoardSelector {
-		t.Fatalf("mode = %v, want board switcher", m.mode)
+	if !m.isInView(ViewBoardSelector) {
+		t.Fatalf("mode = %v, want board switcher", m.state)
 	}
 	got := m.config.Boards[1]
 	if got.Name != "renamed" || got.AzureDevOps.Team != ado.AzureDevOps.Team || len(got.AzureDevOps.BoardColumns) != 1 {

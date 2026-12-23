@@ -13,8 +13,8 @@ func TestBoardSelectorSpaceTogglesDisabledAndPersists(t *testing.T) {
 	m := boardSelectorModel(t, config.Board{Name: "local", Directory: "tasks"}, config.Board{Name: "other", Directory: "other"})
 
 	m = pressKey(t, m, " ")
-	if !m.config.Boards[1].Disabled || m.mode != ModeBoardSelector {
-		t.Fatalf("disabled = %v mode = %v, want disabled and still in switcher", m.config.Boards[1].Disabled, m.mode)
+	if !m.config.Boards[1].Disabled || !m.isInView(ViewBoardSelector) {
+		t.Fatalf("disabled = %v mode = %v, want disabled and still in switcher", m.config.Boards[1].Disabled, m.state)
 	}
 	reloaded, err := config.Load()
 	if err != nil || !reloaded.Boards[1].Disabled {
@@ -33,8 +33,8 @@ func TestBoardSelectorEnterRefusesDisabledBoard(t *testing.T) {
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = updated.(Model)
 
-	if m.config.CurrentBoard != "local" || m.mode != ModeBoardSelector {
-		t.Fatalf("CurrentBoard = %q mode = %v, want local still active and switcher open", m.config.CurrentBoard, m.mode)
+	if m.config.CurrentBoard != "local" || !m.isInView(ViewBoardSelector) {
+		t.Fatalf("CurrentBoard = %q mode = %v, want local still active and switcher open", m.config.CurrentBoard, m.state)
 	}
 	if !strings.Contains(m.message, "disabled") {
 		t.Fatalf("message = %q, want a disabled explanation", m.message)

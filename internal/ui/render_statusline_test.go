@@ -128,7 +128,7 @@ func TestSearchLineIsOneRowWithSlashPrefix(t *testing.T) {
 
 func TestStatusLineInWikiModeShowsWikisInsteadOfTasks(t *testing.T) {
 	m, _ := newVisualModel(t, "one")
-	m.mode = ModeWiki
+	m.setView(ViewWiki)
 
 	footer := plainFooter(m)
 	for _, want := range []string{"WIKI", "0 wikis", "synced never"} {

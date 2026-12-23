@@ -51,7 +51,7 @@ func (m Model) renderStatusLine() string {
 }
 
 func (m Model) statusLineSegments() []string {
-	if isWikiMode(m.displayMode()) {
+	if isWikiMode(m.state) {
 		return []string{
 			statusLineSegmentStyle.Render(fmt.Sprintf("%d wikis", len(m.config.Wikis))),
 			statusLineSyncSegment(m.wiki.lastSync, m.wiki.watch),
@@ -59,7 +59,7 @@ func (m Model) statusLineSegments() []string {
 	}
 
 	var segments []string
-	if m.mode == ModeVisual {
+	if m.isInView(ViewVisual) {
 		segments = append(segments, fmt.Sprintf("%d selected", len(m.bulkTargets())))
 	}
 	segments = append(segments, m.taskCountDescription()+" tasks")

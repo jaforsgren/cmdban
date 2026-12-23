@@ -62,7 +62,7 @@ type wikiPicker struct {
 	results       []wikiPickerResult
 	selected      int
 	previewScroll int
-	returnMode    Mode
+	returnMode    ViewState
 }
 
 // handleWikiLeader follows space-led sequences, reporting whether msg was
@@ -95,8 +95,8 @@ func (m Model) handleWikiLeader(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 }
 
 func (m Model) openWikiPicker(kind wikiPickerKind) (tea.Model, tea.Cmd) {
-	m.wiki.picker = wikiPicker{kind: kind, returnMode: m.mode}
-	m.mode = ModeWikiPicker
+	m.wiki.picker = wikiPicker{kind: kind, returnMode: m.state}
+	m.setView(ViewWikiPicker)
 	m.textInput.Reset()
 	m.textInput.Placeholder = m.wikiPickerPlaceholder()
 	m.textInput.EchoMode = textinput.EchoNormal
@@ -126,7 +126,7 @@ func (m Model) wikiPickerPlaceholder() string {
 }
 
 func (m Model) closeWikiPicker() (tea.Model, tea.Cmd) {
-	m.mode = m.wiki.picker.returnMode
+	m.setView(m.wiki.picker.returnMode)
 	m.textInput.Reset()
 	m.wiki.picker = wikiPicker{}
 	return m, nil
@@ -326,7 +326,7 @@ func (m Model) openPickerResult() (tea.Model, tea.Cmd) {
 	m.textInput.Reset()
 	m.wiki.picker = wikiPicker{}
 	m.revealWikiPage(result.key)
-	m.mode = ModeWikiView
+	m.setView(ViewWikiPage)
 	m.wiki.scroll = 0
 	if grep {
 		m.wiki.scroll = m.renderedLineOf(result.key, query)
@@ -376,7 +376,7 @@ func (m Model) renderedLineOf(key wikiPageKey, query string) int {
 // telescope.
 func (m Model) handleWikiPickerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "esc", "ctrl+c":
+	case "esc":
 		return m.closeWikiPicker()
 	case "enter":
 		return m.openPickerResult()

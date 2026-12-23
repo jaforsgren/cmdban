@@ -244,8 +244,8 @@ func TestContextualShortcutsIncludeADOKeysOnlyOnADOBoards(t *testing.T) {
 
 func TestHelpListsShortcutsAndCommandsAndScrollIsClamped(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "?")
-	if m.mode != ModeHelp {
-		t.Fatalf("mode = %v, want ModeHelp", m.mode)
+	if !m.isInView(ViewHelp) {
+		t.Fatalf("mode = %v, want ViewHelp", m.state)
 	}
 
 	help := m.renderHelp()
@@ -265,8 +265,8 @@ func TestHelpListsShortcutsAndCommandsAndScrollIsClamped(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "?")
-	if m.mode != ModeNormal {
-		t.Fatalf("mode = %v after ?, want ModeNormal", m.mode)
+	if !m.isInView(ViewBoard) {
+		t.Fatalf("mode = %v after ?, want ViewBoard", m.state)
 	}
 }
 
@@ -363,8 +363,8 @@ func TestADOMoveFailureReportsAndReloads(t *testing.T) {
 func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "L")
 
-	if m.mode != ModeConfirm || m.board.Tasks["todo"][0].ID != "1" {
-		t.Fatalf("mode = %v; want a confirmation prompt with the task not yet moved", m.mode)
+	if m.input != inputConfirm || m.board.Tasks["todo"][0].ID != "1" {
+		t.Fatalf("mode = %v; want a confirmation prompt with the task not yet moved", m.state)
 	}
 	if prompt := m.renderFooter(); !strings.Contains(prompt, "#1") || !strings.Contains(prompt, "REVIEW") {
 		t.Fatalf("footer = %q, want the work item and target lane", prompt)
@@ -373,8 +373,8 @@ func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
 	got, cmd := m.Update(keyMsgFor("y"))
 	m = got.(Model)
 
-	if cmd == nil || m.mode != ModeNormal {
-		t.Fatalf("cmd = %v, mode = %v after y; want the move pushed", cmd, m.mode)
+	if cmd == nil || !m.isInView(ViewBoard) {
+		t.Fatalf("cmd = %v, mode = %v after y; want the move pushed", cmd, m.state)
 	}
 	if m.board.Lanes[m.activeLane] != "review" || m.selectedTask() == nil {
 		t.Fatalf("active lane = %q, want the task followed into %q", m.board.Lanes[m.activeLane], "review")
@@ -383,14 +383,14 @@ func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
 
 func TestDecliningADOMoveLeavesTaskAndReturnsToView(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	m = pressKey(t, m, "L")
 	got, cmd := m.Update(keyMsgFor("n"))
 	m = got.(Model)
 
-	if cmd != nil || m.mode != ModeView {
-		t.Fatalf("cmd = %v, mode = %v after n; want nothing pushed and back in the task view", cmd, m.mode)
+	if cmd != nil || !m.isInView(ViewTask) {
+		t.Fatalf("cmd = %v, mode = %v after n; want nothing pushed and back in the task view", cmd, m.state)
 	}
 	if len(m.board.Tasks["review"]) != 2 || m.board.Tasks["todo"][0].ID != "1" {
 		t.Fatal("declined move still moved the task")
@@ -400,8 +400,8 @@ func TestDecliningADOMoveLeavesTaskAndReturnsToView(t *testing.T) {
 func TestToggleDoneOnADOBoardAsksForConfirmation(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "d")
 
-	if m.mode != ModeConfirm || m.pendingMove.lane != "review" {
-		t.Fatalf("mode = %v, pending = %+v; want confirmation for the last column", m.mode, m.pendingMove)
+	if m.input != inputConfirm || m.pendingMove.lane != "review" {
+		t.Fatalf("mode = %v, pending = %+v; want confirmation for the last column", m.state, m.pendingMove)
 	}
 }
 
@@ -412,16 +412,16 @@ func TestMovingLocalTaskDoesNotAskForConfirmation(t *testing.T) {
 	got, cmd := m.Update(keyMsgFor("L"))
 	m = got.(Model)
 
-	if m.mode != ModeNormal || cmd == nil || len(m.board.Tasks[m.board.Lanes[1]]) != 1 {
-		t.Fatalf("mode = %v, cmd = %v; want the local task moved immediately", m.mode, cmd)
+	if !m.isInView(ViewBoard) || cmd == nil || len(m.board.Tasks[m.board.Lanes[1]]) != 1 {
+		t.Fatalf("mode = %v, cmd = %v; want the local task moved immediately", m.state, cmd)
 	}
 }
 
 func TestBugKeyOnADOBoardPromptsForBugTitle(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "b")
 
-	if m.mode != ModeInput || m.inputAction != inputActionNewBug {
-		t.Fatalf("mode = %v, inputAction = %q; want bug title input", m.mode, m.inputAction)
+	if m.input != inputText || m.inputAction != inputActionNewBug {
+		t.Fatalf("mode = %v, inputAction = %q; want bug title input", m.state, m.inputAction)
 	}
 }
 
@@ -430,8 +430,8 @@ func TestBugKeyOnLocalBoardShowsMessage(t *testing.T) {
 	cfg.CurrentBoard = "local"
 	m := pressKey(t, adoTestModel(t, cfg), "b")
 
-	if m.mode != ModeNormal || m.message == "" {
-		t.Fatalf("mode = %v, message = %q; want to stay put with an explanation", m.mode, m.message)
+	if !m.isInView(ViewBoard) || m.message == "" {
+		t.Fatalf("mode = %v, message = %q; want to stay put with an explanation", m.state, m.message)
 	}
 }
 
@@ -442,8 +442,8 @@ func TestSubmittingBugTitleCreatesBug(t *testing.T) {
 	got, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = got.(Model)
 
-	if cmd == nil || m.mode != ModeNormal {
-		t.Fatalf("cmd = %v, mode = %v; want the bug created", cmd, m.mode)
+	if cmd == nil || !m.isInView(ViewBoard) {
+		t.Fatalf("cmd = %v, mode = %v; want the bug created", cmd, m.state)
 	}
 	if !strings.Contains(m.message, "Bug") {
 		t.Fatalf("message = %q, want it to mention the Bug being created", m.message)
@@ -487,18 +487,18 @@ func TestToggleTopBarHidesAndPersists(t *testing.T) {
 
 func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 	m := adoTestModel(t, savableConfig(t, adoTestConfig()))
-	m.mode = ModeView
+	m.setView(ViewTask)
 	m.viewCommentsPane = true
 
 	m = pressKey(t, m, "T")
-	if !m.config.TopBarHidden || m.mode != ModeView || !m.viewCommentsPane {
-		t.Fatalf("TopBarHidden = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.config.TopBarHidden, m.mode, m.viewCommentsPane)
+	if !m.config.TopBarHidden || !m.isInView(ViewTask) || !m.viewCommentsPane {
+		t.Fatalf("TopBarHidden = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.config.TopBarHidden, m.state, m.viewCommentsPane)
 	}
 
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	m = pressKey(t, m, "/")
-	if m.mode != ModeSearch {
-		t.Fatalf("mode = %v after /, want ModeSearch", m.mode)
+	if m.input != inputSearch {
+		t.Fatalf("mode = %v after /, want the search prompt", m.state)
 	}
 	m = pressKey(t, m, "T")
 	if !m.config.TopBarHidden {
@@ -541,20 +541,20 @@ func TestUnassignedToggleOnOtherBoardsShowsMessage(t *testing.T) {
 
 func TestConfirmedMoveInFocusModeStaysInFocus(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeFocus
+	m.setView(ViewFocus)
 
 	m = pressKey(t, m, "L")
 	m = pressKey(t, m, "y")
 
-	if m.mode != ModeFocus {
-		t.Fatalf("mode = %v after confirming a move in focus mode, want ModeFocus", m.mode)
+	if !m.isInView(ViewFocus) {
+		t.Fatalf("mode = %v after confirming a move in focus mode, want ViewFocus", m.state)
 	}
 }
 
 func sidePaneViewModel(t *testing.T, cfg *config.Config) Model {
 	t.Helper()
 	m := adoTestModel(t, cfg)
-	m.mode = ModeView
+	m.setView(ViewTask)
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	return got.(Model)
 }
@@ -563,8 +563,8 @@ func TestMoveFromSidePaneKeepsTaskViewOpen(t *testing.T) {
 	m := sidePaneViewModel(t, adoTestConfig())
 
 	m = pressKey(t, m, "L")
-	if m.mode != ModeConfirm {
-		t.Fatalf("mode = %v after L, want the confirmation prompt", m.mode)
+	if m.input != inputConfirm {
+		t.Fatalf("mode = %v after L, want the confirmation prompt", m.state)
 	}
 	if view := m.View(); !strings.Contains(view, "Pull requests") || !strings.Contains(view, "REVIEW in Azure DevOps?") {
 		t.Fatal("the side pane should stay on screen while the move prompt is shown")
@@ -573,8 +573,8 @@ func TestMoveFromSidePaneKeepsTaskViewOpen(t *testing.T) {
 	got, cmd := m.Update(keyMsgFor("y"))
 	m = got.(Model)
 
-	if cmd == nil || m.mode != ModeView || !m.viewCommentsPane {
-		t.Fatalf("cmd = %v, mode = %v, pane = %v; want the move pushed and the task view with its pane kept", cmd, m.mode, m.viewCommentsPane)
+	if cmd == nil || !m.isInView(ViewTask) || !m.viewCommentsPane {
+		t.Fatalf("cmd = %v, mode = %v, pane = %v; want the move pushed and the task view with its pane kept", cmd, m.state, m.viewCommentsPane)
 	}
 	if selected := m.selectedTask(); selected == nil || selected.ID != "1" || selected.Status != "review" {
 		t.Fatalf("selected = %+v, want the moved task still selected in review", selected)
@@ -591,24 +591,24 @@ func TestMoveFromTaskViewIntoHiddenLaneReturnsToBoard(t *testing.T) {
 	m = pressKey(t, m, "d")
 	m = pressKey(t, m, "y")
 
-	if m.mode != ModeNormal || m.viewCommentsPane {
-		t.Fatalf("mode = %v, pane = %v; want the board once the card moved out of view", m.mode, m.viewCommentsPane)
+	if !m.isInView(ViewBoard) || m.viewCommentsPane {
+		t.Fatalf("mode = %v, pane = %v; want the board once the card moved out of view", m.state, m.viewCommentsPane)
 	}
 }
 
 func TestEnterInFocusModeOpensCardAndQReturnsToFocus(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	m.mode = ModeFocus
+	m.setView(ViewFocus)
 
 	got, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = got.(Model)
-	if m.mode != ModeView || m.selectedTask() == nil {
-		t.Fatalf("mode = %v after enter in focus mode, want ModeView on the selected card", m.mode)
+	if !m.isInView(ViewTask) || m.selectedTask() == nil {
+		t.Fatalf("mode = %v after enter in focus mode, want ViewTask on the selected card", m.state)
 	}
 
 	m = pressKey(t, m, "q")
-	if m.mode != ModeFocus {
-		t.Fatalf("mode = %v after q, want back in ModeFocus", m.mode)
+	if !m.isInView(ViewFocus) {
+		t.Fatalf("mode = %v after q, want back in ViewFocus", m.state)
 	}
 }
 
@@ -619,8 +619,8 @@ func TestEnterOnBoardOpensCardAndQReturnsToBoard(t *testing.T) {
 	m = got.(Model)
 	m = pressKey(t, m, "q")
 
-	if m.mode != ModeNormal {
-		t.Fatalf("mode = %v after q, want ModeNormal", m.mode)
+	if !m.isInView(ViewBoard) {
+		t.Fatalf("mode = %v after q, want ViewBoard", m.state)
 	}
 }
 

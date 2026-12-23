@@ -37,7 +37,7 @@ func (m Model) handleLogsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.logs.Clear()
 		m.logScroll = 0
 	case "esc", "q":
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 	}
 	return m, nil
 }

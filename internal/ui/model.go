@@ -55,6 +55,10 @@ const (
 	inputActionEditBoardName = "edit-board-name"
 	inputActionEditBoardDir  = "edit-board-dir"
 	inputActionRenameBoard   = "rename-board"
+	inputActionEditTitle     = "edit"
+	settingsDirArgument      = "dir"
+	settingsUsage            = "Usage: settings dir <path>"
+	inputActionClearLane     = "clear-lane"
 )
 
 // boardEdit identifies the board being edited by its position, since board
@@ -66,38 +70,11 @@ type boardEdit struct {
 
 // pendingMove is a lane move waiting for confirmation.
 type pendingMove struct {
-	task       *task.Task
-	lane       task.Status
-	returnMode Mode
+	task *task.Task
+	lane task.Status
 }
 
 var urlRegex = regexp.MustCompile(`https?://[^\s)\]]+`)
-
-type Mode int
-
-const (
-	ModeNormal Mode = iota
-	ModeInput
-	ModeCommand
-	ModeConfirm
-	ModeHelp
-	ModeSettings
-	ModeView
-	ModeTag
-	ModeSearch
-	ModeBoardSelector
-	ModePATManager
-	ModeADOSetup
-	ModeLogs
-	ModeComments
-	ModeFocus
-	ModeMoveBoard
-	ModePRPicker
-	ModeWiki
-	ModeWikiView
-	ModeWikiPicker
-	ModeVisual
-)
 
 type Model struct {
 	board              *task.Board
@@ -108,6 +85,7 @@ type Model struct {
 	checkboxDrafts     *checkboxdraft.Store
 	histories          *app.HistoryRegistry
 	keys               KeyMap
+	commandRegistry    *CommandRegistry
 	textInput          textinput.Model
 	mdRenderer         *markdown.Renderer
 	width              int
@@ -115,12 +93,12 @@ type Model struct {
 	activeLane         int
 	activeTask         int
 	viewScroll         int
-	mode               Mode
+	state              ViewState
+	input              inputMode
 	inputAction        string
 	message            string
 	statusGeneration   int
 	gPressed           bool
-	yPressed           bool
 	cardColorPressed   bool
 	err                error
 	tagAutocomplete    tagAutocomplete
@@ -145,9 +123,9 @@ type Model struct {
 	commentsLoading    bool
 	commentsTaskTitle  string
 	commentsWorkItemID int
-	commentsReturnMode Mode
+	commentsReturnMode ViewState
 	viewCommentsPane   bool
-	viewReturnMode     Mode
+	viewReturnMode     ViewState
 
 	linkedPRs           []azuredevops.PullRequestSummary
 	linkedPRsLoading    bool
@@ -157,12 +135,10 @@ type Model struct {
 	pendingMove pendingMove
 	visual      visualState
 	pendingBulk pendingBulk
-	// deleteReturnMode is the screen the delete prompt was opened from.
-	deleteReturnMode Mode
 
 	wiki wikiState
 	// helpReturnMode is the screen closing help goes back to.
-	helpReturnMode Mode
+	helpReturnMode ViewState
 
 	autoRefreshGeneration int
 }
@@ -256,11 +232,12 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 		checkboxDrafts:   checkboxDrafts,
 		histories:        app.NewHistoryRegistry(),
 		keys:             DefaultKeyMap,
+		commandRegistry:  NewCommandRegistry(),
 		textInput:        ti,
 		mdRenderer:       mdRenderer,
 		activeLane:       0,
 		activeTask:       0,
-		mode:             ModeNormal,
+		state:            ViewBoard,
 		revealedPATIndex: -1,
 		minimizedLanes:   make(map[task.Status]bool),
 		logs:             logs,
@@ -470,23 +447,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// handleKeyMsg quits on ctrl+c from anywhere, then hands the key to the open prompt, a pending
+// chord, or the view: the board, focus mode and task view through the CommandRegistry, the
+// other views through their own handlers.
 func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if m.mode == ModeInput || m.mode == ModeCommand {
-		return m.handleInputMode(msg)
+	if msg.String() == keyInterrupt {
+		return m, tea.Quit
 	}
-
-	if m.mode == ModeConfirm {
-		return m.handleConfirmMode(msg)
-	}
-
-	if m.yPressed {
-		m.yPressed = false
-		switch msg.String() {
-		case yankURLKey:
-			return m.copyTaskURL()
-		case yankPRLinksKey:
-			return m.copyLinkedPRLinks()
-		}
+	if m.isInInputMode() {
+		return m.handleInputModeKey(msg)
 	}
 
 	if m.cardColorPressed {
@@ -497,330 +466,58 @@ func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m = updated.(Model)
 	}
 
-	if m.handlesCheckboxShortcuts() && key.Matches(msg, m.keys.SaveCheckboxes) {
-		m.gPressed = false
-		return m.saveCheckboxDraft()
+	if isInViews(m.state, registryViewStates) {
+		updated, cmd, _ := m.commandRegistry.HandleKey(m, msg.String())
+		return updated, cmd
 	}
 
-	if m.handlesHistoryKeys() {
-		switch {
-		case key.Matches(msg, m.keys.Undo):
-			m.gPressed = false
-			return m.undoLastChange()
-		case key.Matches(msg, m.keys.Redo):
-			m.gPressed = false
-			return m.redoLastChange()
-		}
-	}
-
-	if !m.isTextEntryMode() && key.Matches(msg, m.keys.ToggleTopBar) {
+	// The wiki picker types into its search field, so T is a letter there.
+	if m.state != ViewWikiPicker && key.Matches(msg, m.keys.ToggleTopBar) {
 		m.gPressed = false
 		return m.toggleTopBar()
 	}
 
-	if m.mode == ModeVisual {
+	switch m.state {
+	case ViewVisual:
 		return m.handleVisualMode(msg)
-	}
-
-	if m.mode == ModeNormal && key.Matches(msg, m.keys.VisualMode) {
-		return m.enterVisualMode()
-	}
-
-	if m.mode == ModeHelp {
+	case ViewHelp:
 		return m.handleHelpMode(msg)
-	}
-
-	if m.mode == ModeView {
-		return m.handleViewMode(msg)
-	}
-
-	if m.mode == ModeTag {
-		return m.handleTagMode(msg)
-	}
-
-	if m.mode == ModeSearch {
-		return m.handleSearchMode(msg)
-	}
-
-	if m.mode == ModeBoardSelector {
+	case ViewBoardSelector:
 		return m.handleBoardSelectorMode(msg)
-	}
-
-	if m.mode == ModePATManager {
+	case ViewPATManager:
 		return m.handlePATManagerMode(msg)
-	}
-
-	if m.mode == ModeADOSetup {
+	case ViewADOSetup:
 		return m.handleADOSetupMode(msg)
-	}
-
-	if m.mode == ModeLogs {
+	case ViewLogs:
 		return m.handleLogsMode(msg)
-	}
-
-	if m.mode == ModeComments {
+	case ViewComments:
 		return m.handleCommentsMode(msg)
-	}
-
-	if m.mode == ModeFocus {
-		return m.handleFocusMode(msg)
-	}
-
-	if m.mode == ModeMoveBoard {
+	case ViewMoveBoard:
 		return m.handleMoveBoardMode(msg)
-	}
-
-	if m.mode == ModePRPicker {
+	case ViewPRPicker:
 		return m.handlePRPickerMode(msg)
-	}
-
-	if m.mode == ModeWiki {
+	case ViewWiki:
 		return m.handleWikiMode(msg)
-	}
-
-	if m.mode == ModeWikiView {
+	case ViewWikiPage:
 		return m.handleWikiViewMode(msg)
-	}
-
-	if m.mode == ModeWikiPicker {
+	case ViewWikiPicker:
 		return m.handleWikiPickerMode(msg)
 	}
-
-	return m.handleNormalMode(msg)
-}
-
-// isTextEntryMode reports modes where keys are typed into an input rather
-// than treated as shortcuts.
-func (m Model) isTextEntryMode() bool {
-	return m.mode == ModeInput || m.mode == ModeCommand || m.mode == ModeTag || m.mode == ModeSearch || m.mode == ModeWikiPicker
-}
-
-func (m Model) handleNormalMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case key.Matches(msg, m.keys.Quit):
-		return m, tea.Quit
-
-	case key.Matches(msg, m.keys.Escape):
-		if m.hasActiveFilter() {
-			m.searchFilter = ""
-			m.typeFilter = typeFilter{}
-			m.clampSelection()
-			return m, nil
-		}
-
-	case key.Matches(msg, m.keys.Help):
-		return m.openHelp()
-
-	case key.Matches(msg, m.keys.Up):
-		m.activeTask--
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.Down):
-		m.activeTask++
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.Left):
-		m.activeLane--
-		if m.activeLane < 0 {
-			m.activeLane = len(m.board.Lanes) - 1
-		}
-		m.activeTask = 0
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.Right):
-		m.activeLane++
-		if m.activeLane >= len(m.board.Lanes) {
-			m.activeLane = 0
-		}
-		m.activeTask = 0
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.Top):
-		if m.gPressed {
-			m.activeTask = 0
-			m.gPressed = false
-		} else {
-			m.gPressed = true
-		}
-
-	case key.Matches(msg, m.keys.Bottom):
-		lane := m.board.Lanes[m.activeLane]
-		m.activeTask = len(m.board.Tasks[lane]) - 1
-		if m.activeTask < 0 {
-			m.activeTask = 0
-		}
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.HalfUp):
-		m.activeTask -= 5
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.HalfDown):
-		m.activeTask += 5
-		m.clampSelection()
-		m.gPressed = false
-
-	case key.Matches(msg, m.keys.MoveLeft):
-		return m.moveTaskLeft()
-
-	case key.Matches(msg, m.keys.MoveRight):
-		return m.moveTaskRight()
-
-	case key.Matches(msg, m.keys.OrderUp):
-		return m.reorderTask(-1)
-
-	case key.Matches(msg, m.keys.OrderDown):
-		return m.reorderTask(1)
-
-	case key.Matches(msg, m.keys.New):
-		m.gPressed = false
-		return m.startNewTaskInput(inputActionNewTask, "Task title...")
-
-	case key.Matches(msg, m.keys.NewBug):
-		m.gPressed = false
-		if !m.config.IsADOBoard() {
-			statusCmd := m.setStatus("Bugs can only be created on Azure DevOps boards")
-			return m, statusCmd
-		}
-		return m.startNewTaskInput(inputActionNewBug, "Bug title...")
-
-	case key.Matches(msg, m.keys.Edit):
-		t := m.selectedTask()
-		if t != nil {
-			m.mode = ModeInput
-			m.inputAction = "edit"
-			m.textInput.SetValue(t.Title)
-			m.textInput.EchoMode = textinput.EchoNormal
-			m.textInput.Focus()
-			m.gPressed = false
-			return m, textinput.Blink
-		}
-
-	case key.Matches(msg, m.keys.Delete):
-		if m.selectedTask() != nil {
-			m.openDeleteConfirm()
-		}
-
-	case key.Matches(msg, m.keys.ToggleDone):
-		return m.toggleTaskDone()
-
-	case key.Matches(msg, m.keys.Tag):
-		if t := m.selectedTask(); t != nil {
-			return m.enterTagMode(t)
-		}
-
-	case key.Matches(msg, m.keys.Mark):
-		if m.config.IsADOBoard() {
-			statusCmd := m.setStatus("Marking is not supported for Azure DevOps boards")
-			return m, statusCmd
-		}
-		return m.toggleMark()
-
-	case key.Matches(msg, m.keys.CardColor):
-		return m.startCardColorChord()
-
-	case key.Matches(msg, m.keys.NewSeparator):
-		return m.createSeparator()
-
-	case key.Matches(msg, m.keys.Settings):
-		m.mode = ModeCommand
-		m.inputAction = ""
-		m.textInput.Reset()
-		m.textInput.Placeholder = "command..."
-		m.textInput.EchoMode = textinput.EchoNormal
-		m.textInput.Focus()
-		m.gPressed = false
-		return m, textinput.Blink
-
-	case key.Matches(msg, m.keys.Search):
-		m.mode = ModeSearch
-		m.textInput.Reset()
-		m.textInput.Placeholder = "search..."
-		m.textInput.EchoMode = textinput.EchoNormal
-		m.textInput.Focus()
-		m.gPressed = false
-		return m, textinput.Blink
-
-	case key.Matches(msg, m.keys.Refresh):
-		m.gPressed = false
-		return m.refresh()
-
-	case key.Matches(msg, m.keys.Boards):
-		m.boardSelectorIndex = m.activeBoardIndex()
-		m.mode = ModeBoardSelector
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Unassigned):
-		m.gPressed = false
-		return m.toggleUnassigned()
-
-	case key.Matches(msg, m.keys.AutoRefresh):
-		m.gPressed = false
-		return m.toggleAutoRefresh()
-
-	case key.Matches(msg, m.keys.NextRecentBoard):
-		m.gPressed = false
-		return m.cycleRecentBoard()
-
-	case key.Matches(msg, m.keys.MoveToBoard):
-		m.gPressed = false
-		return m.startMoveBoard()
-
-	case key.Matches(msg, m.keys.Enter):
-		m.gPressed = false
-		return m.openTaskView()
-
-	case key.Matches(msg, m.keys.CollapseColumn):
-		lane := m.board.Lanes[m.activeLane]
-		m.minimizedLanes[lane] = !m.minimizedLanes[lane]
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Focus):
-		m.mode = ModeFocus
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.OpenURL):
-		m.gPressed = false
-		return m.openTaskURL()
-
-	case key.Matches(msg, m.keys.Yank):
-		m.gPressed = false
-		m.yPressed = true
-
-	case key.Matches(msg, m.keys.OpenBoardURL):
-		m.gPressed = false
-		return m.openBoardURL()
-
-	case key.Matches(msg, m.keys.MarkdownView):
-		m.gPressed = false
-		return m.openADOMarkdown()
-
-	case key.Matches(msg, m.keys.Comments):
-		m.gPressed = false
-		return m.openComments()
-
-	case key.Matches(msg, m.keys.TypeFilter):
-		m.gPressed = false
-		return m.selectTypeFilter(msg.String())
-
-	case key.Matches(msg, m.keys.ToggleLanes):
-		m.gPressed = false
-		return m.toggleLaneMode()
-
-	default:
-		m.gPressed = false
-	}
-
 	return m, nil
+}
+
+// handleInputModeKey gives the key to the open prompt.
+func (m Model) handleInputModeKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch m.input {
+	case inputConfirm:
+		return m.handleConfirmMode(msg)
+	case inputTag:
+		return m.handleTagMode(msg)
+	case inputSearch:
+		return m.handleSearchMode(msg)
+	default:
+		return m.handleInputMode(msg)
+	}
 }
 
 func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -829,9 +526,16 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch {
 	case key.Matches(msg, m.keys.Escape):
-		m.mode = m.inputReturnMode()
+		m.closeInput()
 		m.textInput.Reset()
 		m.textInput.EchoMode = textinput.EchoNormal
+		return m, nil
+
+	case m.input == inputCommand && msg.String() == keyComplete:
+		if completion := m.commandRegistry.GetAutocompleteSuggestion(m.textInput.Value(), m.state); completion != "" {
+			m.textInput.SetValue(completion + " ")
+			m.textInput.CursorEnd()
+		}
 		return m, nil
 
 	case key.Matches(msg, m.keys.Enter):
@@ -840,7 +544,7 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.editTask(value)
 		}
 		if value == "" {
-			m.mode = m.inputReturnMode()
+			m.closeInput()
 			m.textInput.EchoMode = textinput.EchoNormal
 			return m, nil
 		}
@@ -854,10 +558,8 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.createTask(value, m.defaultWorkItemType())
 		case inputActionNewBug:
 			return m.createTask(value, azuredevops.WorkItemTypeBug)
-		case "edit":
+		case inputActionEditTitle:
 			return m.editTask(value)
-		case "settings":
-			return m.handleSettingsCommand(value)
 		case "new-board-name":
 			if m.rejectTakenBoardName(value, config.NoBoardIndex) {
 				return m, nil
@@ -895,7 +597,7 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, textinput.Blink
 		case "pat-token":
 			m.patStore.Set(m.pendingPATName, value)
-			m.mode = ModePATManager
+			m.setView(ViewPATManager)
 			m.textInput.Reset()
 			m.textInput.EchoMode = textinput.EchoNormal
 			if err := m.patStore.Save(); err != nil {
@@ -906,12 +608,12 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, statusCmd
 		case "ado-url":
 			if value == "" {
-				m.mode = ModeADOSetup
+				m.setView(ViewADOSetup)
 				return m, nil
 			}
 			org, project, team, boardLevel, isBacklog, err := parseADOBoardURL(value)
 			if err != nil {
-				m.mode = ModeNormal
+				m.setView(ViewBoard)
 				statusCmd := m.setStatus("Invalid ADO URL: " + err.Error())
 				return m, statusCmd
 			}
@@ -922,7 +624,7 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.adoSetup.isBacklog = isBacklog
 			m.adoSetup.boardName = defaultADOBoardName(project)
 			m.adoSetup.fromURL = true
-			m.mode = ModeADOSetup
+			m.setView(ViewADOSetup)
 			return m, nil
 		case "ado-org-name":
 			m.adoSetup.org = value
@@ -930,7 +632,7 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.adoSetup.loading = true
 			m.adoSetup.step = adoSetupStepSelectProject
 			m.adoSetup.selectorIndex = 0
-			m.mode = ModeADOSetup
+			m.setView(ViewADOSetup)
 			m.textInput.Reset()
 			m.textInput.EchoMode = textinput.EchoNormal
 			return m, m.discoverProjects
@@ -940,11 +642,12 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.addWiki(value)
 		}
 
-		if m.mode == ModeCommand {
-			return m.handleCommand(value)
+		if m.input == inputCommand {
+			name, args, _ := strings.Cut(value, " ")
+			return m.commandRegistry.ExecuteCommand(m, name, strings.Fields(args))
 		}
 
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		return m, nil
 	}
 
@@ -954,8 +657,7 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) openDeleteConfirm() {
-	m.deleteReturnMode = m.mode
-	m.mode = ModeConfirm
+	m.input = inputConfirm
 	m.inputAction = inputActionDelete
 	m.gPressed = false
 }
@@ -975,13 +677,13 @@ func (m Model) handleConfirmMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.inputAction == inputActionDelete {
 			return m.deleteTask()
 		}
-		if m.inputAction == "clear-lane" {
+		if m.inputAction == inputActionClearLane {
 			return m.clearLane()
 		}
 		if m.inputAction == inputActionMoveLane {
 			move := m.pendingMove
 			m.pendingMove = pendingMove{}
-			return m.applyMove(move.task, move.lane, move.returnMode)
+			return m.applyMove(move.task, move.lane)
 		}
 		if m.inputAction == inputActionRemoveWiki {
 			return m.removeSelectedWiki()
@@ -989,12 +691,9 @@ func (m Model) handleConfirmMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.inputAction == inputActionPublishWikiPage {
 			return m.publishWikiEdit()
 		}
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 	case "n", "N", "esc":
-		m.mode = m.inputReturnMode()
-		if m.inputAction == inputActionMoveLane {
-			m.mode = m.pendingMove.returnMode
-		}
+		m.closeInput()
 		if m.inputAction == inputActionPublishWikiPage {
 			statusCmd = m.discardWikiEdit()
 		}
@@ -1009,331 +708,20 @@ func (m Model) openTaskView() (tea.Model, tea.Cmd) {
 	if m.selectedTask() == nil {
 		return m, nil
 	}
-	m.viewReturnMode = m.mode
-	m.mode = ModeView
+	m.viewReturnMode = m.state
+	m.setView(ViewTask)
 	m.viewScroll = 0
 	return m, nil
 }
 
 func (m *Model) closeTaskView() {
-	m.mode = m.viewReturnMode
+	m.setView(m.viewReturnMode)
 	m.viewScroll = 0
 	m.viewCommentsPane = false
 }
 
-func (m Model) handleViewMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case key.Matches(msg, m.keys.Escape), msg.String() == "q":
-		m.closeTaskView()
-		return m, nil
-
-	case key.Matches(msg, m.keys.CommentsPane):
-		return m.toggleCommentsPane()
-
-	case key.Matches(msg, m.keys.CommentsDown):
-		return m.scrollCommentsPane(1)
-
-	case key.Matches(msg, m.keys.CommentsUp):
-		return m.scrollCommentsPane(-1)
-
-	case key.Matches(msg, m.keys.LinkPR):
-		return m.openPRPicker()
-
-	case key.Matches(msg, m.keys.Up):
-		if m.viewScroll > 0 {
-			m.viewScroll--
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.Down):
-		m.viewScroll++
-		return m, nil
-
-	case key.Matches(msg, m.keys.Top):
-		if m.gPressed {
-			m.viewScroll = 0
-			m.gPressed = false
-		} else {
-			m.gPressed = true
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.HalfUp):
-		m.viewScroll -= 10
-		if m.viewScroll < 0 {
-			m.viewScroll = 0
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.HalfDown):
-		m.viewScroll += 10
-		return m, nil
-
-	case key.Matches(msg, m.keys.MoveLeft):
-		return m.moveTaskLeft()
-
-	case key.Matches(msg, m.keys.MoveRight):
-		return m.moveTaskRight()
-
-	case key.Matches(msg, m.keys.OrderUp):
-		return m.reorderTask(-1)
-
-	case key.Matches(msg, m.keys.OrderDown):
-		return m.reorderTask(1)
-
-	case key.Matches(msg, m.keys.Edit):
-		t := m.selectedTask()
-		if t != nil {
-			m.mode = ModeInput
-			m.inputAction = "edit"
-			m.textInput.SetValue(t.Title)
-			m.textInput.EchoMode = textinput.EchoNormal
-			m.textInput.Focus()
-			return m, textinput.Blink
-		}
-
-	case key.Matches(msg, m.keys.Delete):
-		if m.selectedTask() != nil {
-			m.openDeleteConfirm()
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.ToggleDone):
-		return m.toggleTaskDone()
-
-	case key.Matches(msg, m.keys.MoveToBoard):
-		return m.startMoveBoard()
-
-	case key.Matches(msg, m.keys.OpenEditor):
-		t := m.selectedTask()
-		if t != nil {
-			if m.config.IsADOBoard() {
-				return m.openADOEditor(t)
-			}
-			return m, m.openInEditor(t.FilePath)
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.MarkdownView):
-		return m.openADOMarkdown()
-
-	case key.Matches(msg, m.keys.OpenURL):
-		return m.openTaskURL()
-
-	case key.Matches(msg, m.keys.Yank):
-		m.gPressed = false
-		m.yPressed = true
-		return m, nil
-
-	case key.Matches(msg, m.keys.Comments):
-		return m.openComments()
-
-	case key.Matches(msg, m.keys.Refresh):
-		return m.refresh()
-
-	default:
-		m.gPressed = false
-	}
-
-	return m, nil
-}
-
-// handleFocusMode drives the fullscreen focus layout: a wide read pane on
-// the left showing the selected task, and the active lane's list on the
-// right. Navigation moves the selection within the active lane (or switches
-// lanes), while every task action available in normal mode still works.
-func (m Model) handleFocusMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case key.Matches(msg, m.keys.Escape), key.Matches(msg, m.keys.Focus), msg.String() == "q":
-		m.mode = ModeNormal
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Enter):
-		m.gPressed = false
-		return m.openTaskView()
-
-	case key.Matches(msg, m.keys.Up):
-		m.activeTask--
-		m.clampSelection()
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Down):
-		m.activeTask++
-		m.clampSelection()
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Left):
-		m.activeLane--
-		if m.activeLane < 0 {
-			m.activeLane = len(m.board.Lanes) - 1
-		}
-		m.activeTask = 0
-		m.clampSelection()
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Right):
-		m.activeLane++
-		if m.activeLane >= len(m.board.Lanes) {
-			m.activeLane = 0
-		}
-		m.activeTask = 0
-		m.clampSelection()
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.Top):
-		if m.gPressed {
-			m.activeTask = 0
-			m.clampSelection()
-			m.viewScroll = 0
-			m.gPressed = false
-		} else {
-			m.gPressed = true
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.Bottom):
-		lane := m.board.Lanes[m.activeLane]
-		tasks := m.filterTasks(m.board.Tasks[lane])
-		m.activeTask = len(tasks) - 1
-		if m.activeTask < 0 {
-			m.activeTask = 0
-		}
-		m.viewScroll = 0
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.HalfUp):
-		m.viewScroll -= 10
-		if m.viewScroll < 0 {
-			m.viewScroll = 0
-		}
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.HalfDown):
-		m.viewScroll += 10
-		m.gPressed = false
-		return m, nil
-
-	case key.Matches(msg, m.keys.MoveLeft):
-		m.gPressed = false
-		return m.moveTaskLeft()
-
-	case key.Matches(msg, m.keys.MoveRight):
-		m.gPressed = false
-		return m.moveTaskRight()
-
-	case key.Matches(msg, m.keys.OrderUp):
-		m.gPressed = false
-		return m.reorderTask(-1)
-
-	case key.Matches(msg, m.keys.OrderDown):
-		m.gPressed = false
-		return m.reorderTask(1)
-
-	case key.Matches(msg, m.keys.New):
-		m.gPressed = false
-		return m.startNewTaskInput(inputActionNewTask, "Task title...")
-
-	case key.Matches(msg, m.keys.NewBug):
-		m.gPressed = false
-		if !m.config.IsADOBoard() {
-			statusCmd := m.setStatus("Bugs can only be created on Azure DevOps boards")
-			return m, statusCmd
-		}
-		return m.startNewTaskInput(inputActionNewBug, "Bug title...")
-
-	case key.Matches(msg, m.keys.Edit):
-		t := m.selectedTask()
-		if t != nil {
-			m.mode = ModeInput
-			m.inputAction = "edit"
-			m.textInput.SetValue(t.Title)
-			m.textInput.EchoMode = textinput.EchoNormal
-			m.textInput.Focus()
-			m.gPressed = false
-			return m, textinput.Blink
-		}
-
-	case key.Matches(msg, m.keys.Delete):
-		if m.selectedTask() != nil {
-			m.openDeleteConfirm()
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.ToggleDone):
-		m.gPressed = false
-		return m.toggleTaskDone()
-
-	case key.Matches(msg, m.keys.Tag):
-		if t := m.selectedTask(); t != nil {
-			return m.enterTagMode(t)
-		}
-
-	case key.Matches(msg, m.keys.Mark):
-		if m.config.IsADOBoard() {
-			statusCmd := m.setStatus("Marking is not supported for Azure DevOps boards")
-			return m, statusCmd
-		}
-		m.gPressed = false
-		return m.toggleMark()
-
-	case key.Matches(msg, m.keys.CardColor):
-		return m.startCardColorChord()
-
-	case key.Matches(msg, m.keys.NewSeparator):
-		return m.createSeparator()
-
-	case key.Matches(msg, m.keys.OpenEditor):
-		t := m.selectedTask()
-		if t != nil {
-			m.gPressed = false
-			if m.config.IsADOBoard() {
-				return m.openADOEditor(t)
-			}
-			return m, m.openInEditor(t.FilePath)
-		}
-		return m, nil
-
-	case key.Matches(msg, m.keys.MarkdownView):
-		return m.openADOMarkdown()
-
-	case key.Matches(msg, m.keys.OpenURL):
-		m.gPressed = false
-		return m.openTaskURL()
-
-	case key.Matches(msg, m.keys.Yank):
-		m.gPressed = false
-		m.yPressed = true
-		return m, nil
-
-	case key.Matches(msg, m.keys.Comments):
-		m.gPressed = false
-		return m.openComments()
-
-	case key.Matches(msg, m.keys.Refresh):
-		m.gPressed = false
-		return m.refresh()
-
-	default:
-		m.gPressed = false
-	}
-
-	return m, nil
-}
-
 func (m Model) enterTagMode(t *task.Task) (tea.Model, tea.Cmd) {
-	m.mode = ModeTag
+	m.input = inputTag
 	m.gPressed = false
 	m.textInput.Reset()
 	m.textInput.Placeholder = "tag name..."
@@ -1348,7 +736,7 @@ func (m Model) enterTagMode(t *task.Task) (tea.Model, tea.Cmd) {
 func (m Model) handleTagMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		m.textInput.Reset()
 		return m, nil
 
@@ -1374,7 +762,7 @@ func (m Model) handleTagMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			tag = strings.TrimSpace(m.textInput.Value())
 		}
 		if tag == "" {
-			m.mode = ModeNormal
+			m.setView(ViewBoard)
 			return m, nil
 		}
 		return m.addTagToTask(tag)
@@ -1389,14 +777,14 @@ func (m Model) handleTagMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleSearchMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Escape):
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		m.searchFilter = ""
 		m.textInput.Reset()
 		m.clampSelection()
 		return m, nil
 
 	case key.Matches(msg, m.keys.Enter):
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		m.searchFilter = strings.TrimSpace(m.textInput.Value())
 		m.activeTask = 0
 		m.clampSelection()
@@ -1436,7 +824,7 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	case "a":
-		m.mode = ModeInput
+		m.input = inputText
 		m.inputAction = "pat-name"
 		m.textInput.Reset()
 		m.textInput.Placeholder = "PAT name (e.g. myorg)..."
@@ -1444,7 +832,7 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.textInput.Focus()
 		return m, textinput.Blink
 
-	case "x", "ctrl+d":
+	case keyDelete:
 		if m.patSelectorIndex < len(pats) {
 			name := pats[m.patSelectorIndex].Name
 			m.patStore.Delete(name)
@@ -1461,7 +849,7 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	case "esc", "q":
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		m.revealedPATIndex = -1
 	}
 	return m, nil
@@ -1520,7 +908,7 @@ func (m Model) tagCandidates(t *task.Task) []string {
 }
 
 func (m Model) addTagToTask(tag string) (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	t := m.selectedTask()
 	if t == nil {
 		return m, nil
@@ -1545,90 +933,6 @@ func (m Model) addTagToTask(tag string) (tea.Model, tea.Cmd) {
 	})
 }
 
-func (m Model) handleCommand(cmd string) (tea.Model, tea.Cmd) {
-	parts := strings.Fields(cmd)
-	if len(parts) == 0 {
-		m.mode = ModeNormal
-		return m, nil
-	}
-
-	switch parts[0] {
-	case "settings", "set", "s":
-		if len(parts) > 1 && parts[1] == "dir" && len(parts) > 2 {
-			if board := m.config.ActiveBoard(); board != nil {
-				board.Directory = parts[2]
-			}
-			m.mode = ModeNormal
-			if err := m.config.Save(); err != nil {
-				statusCmd := m.setError("Error saving config", err)
-				return m, tea.Batch(statusCmd, m.loadTasks())
-			}
-			if err := m.config.EnsureTaskDirectory(); err != nil {
-				statusCmd := m.setError("Error creating directory", err)
-				return m, tea.Batch(statusCmd, m.loadTasks())
-			}
-			statusCmd := m.setStatus("Task directory set to: " + parts[2])
-			return m, tea.Batch(statusCmd, m.loadTasks())
-		}
-		m.mode = ModeNormal
-		statusCmd := m.setStatus("Usage: settings dir <path>")
-		return m, statusCmd
-
-	case "pats", "p":
-		m.patSelectorIndex = 0
-		m.revealedPATIndex = -1
-		m.mode = ModePATManager
-		m.message = ""
-		m.mode = ModePATManager
-		return m, nil
-
-	case "q", "quit":
-		return m, tea.Quit
-
-	case "wiki", "w":
-		return m.handleWikiCommand(parts[1:])
-
-	case "help", "h":
-		return m.openHelp()
-
-	case "config", "conf", "c":
-		m.mode = ModeNormal
-		return m, m.openConfigInEditor()
-
-	case "boards", "board", "b":
-		m.boardSelectorIndex = m.activeBoardIndex()
-		m.mode = ModeBoardSelector
-		return m, nil
-
-	case "move", "m":
-		return m.startMoveBoard()
-
-	case "logs", "log", "l":
-		m.logScroll = 0
-		m.mode = ModeLogs
-		return m, nil
-
-	case "adocolumns":
-		m.mode = ModeNormal
-		return m.refreshADOBoardLayout(strings.Join(parts[1:], " "))
-
-	case "clear":
-		if lane := m.board.Lanes[m.activeLane]; len(m.board.Tasks[lane]) > 0 {
-			m.mode = ModeConfirm
-			m.inputAction = "clear-lane"
-			return m, nil
-		}
-		m.mode = ModeNormal
-		statusCmd := m.setStatus("Lane is already empty")
-		return m, statusCmd
-
-	default:
-		m.mode = ModeNormal
-		statusCmd := m.setStatus("Unknown command: " + parts[0])
-		return m, statusCmd
-	}
-}
-
 // refresh reloads the board, announcing the sync on Azure DevOps boards where it takes a while.
 func (m Model) refresh() (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() {
@@ -1638,23 +942,37 @@ func (m Model) refresh() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
-func (m Model) handleSettingsCommand(value string) (tea.Model, tea.Cmd) {
+// handleSettingsDirCommand sets the active board's task directory: ":settings dir <path>".
+func handleSettingsDirCommand(m Model, args []string) (tea.Model, tea.Cmd) {
+	m.setView(ViewBoard)
+	if len(args) < 2 || args[0] != settingsDirArgument {
+		statusCmd := m.setStatus(settingsUsage)
+		return m, statusCmd
+	}
+	directory := args[1]
 	if board := m.config.ActiveBoard(); board != nil {
-		board.Directory = value
+		board.Directory = directory
 	}
-	m.mode = ModeNormal
-	var statusCmd tea.Cmd
 	if err := m.config.Save(); err != nil {
-		statusCmd = m.setError("Error saving config", err)
-	} else {
-		statusCmd = m.setStatus("Task directory set to: " + value)
+		statusCmd := m.setError("Error saving config", err)
+		return m, tea.Batch(statusCmd, m.loadTasks())
 	}
+	if err := m.config.EnsureTaskDirectory(); err != nil {
+		statusCmd := m.setError("Error creating directory", err)
+		return m, tea.Batch(statusCmd, m.loadTasks())
+	}
+	statusCmd := m.setStatus("Task directory set to: " + directory)
 	return m, tea.Batch(statusCmd, m.loadTasks())
 }
 
 func (m Model) startNewTaskInput(action, placeholder string) (tea.Model, tea.Cmd) {
-	m.mode = ModeInput
 	m.inputAction = action
+	return m.openPrompt(inputText, placeholder)
+}
+
+// openPrompt opens an empty prompt of the given kind under the current view.
+func (m Model) openPrompt(input inputMode, placeholder string) (tea.Model, tea.Cmd) {
+	m.input = input
 	m.textInput.Reset()
 	m.textInput.Placeholder = placeholder
 	m.textInput.EchoMode = textinput.EchoNormal
@@ -1674,7 +992,7 @@ func (m Model) defaultWorkItemType() string {
 // createTask adds a task to the new-task lane; on ADO boards it creates a
 // work item of workItemType.
 func (m Model) createTask(title, workItemType string) (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	lane := m.newTaskLane()
 
 	var statusCmd tea.Cmd
@@ -1705,11 +1023,11 @@ func (m Model) newTaskLane() task.Status {
 // cleared to turn it back into a plain rule.
 func (m Model) isEditingSeparator() bool {
 	t := m.selectedTask()
-	return m.inputAction == "edit" && t != nil && t.Separator
+	return m.inputAction == inputActionEditTitle && t != nil && t.Separator
 }
 
 func (m Model) editTask(title string) (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	t := m.selectedTask()
 	if t == nil {
 		return m, nil
@@ -1725,7 +1043,7 @@ func (m Model) editTask(title string) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) deleteTask() (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	if m.config.IsADOBoard() {
 		statusCmd := m.setStatus("Use Azure DevOps to delete work items")
 		return m, statusCmd
@@ -1745,7 +1063,7 @@ func (m Model) deleteTask() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) clearLane() (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	if m.config.IsADOBoard() {
 		statusCmd := m.setStatus("Use Azure DevOps to delete work items")
 		return m, statusCmd
@@ -1892,6 +1210,14 @@ func (m Model) withSelectedTaskURL(action func(Model, string) (tea.Model, tea.Cm
 	return action(m, url)
 }
 
+func (m Model) copyTaskTitle() (tea.Model, tea.Cmd) {
+	t := m.selectedTask()
+	if t == nil {
+		return m, nil
+	}
+	return m.copyToClipboard(t.Title, "Copied "+t.Title)
+}
+
 func (m Model) copyURL(url string) (tea.Model, tea.Cmd) {
 	return m.copyToClipboard(url, "Copied "+url)
 }
@@ -2004,10 +1330,10 @@ func (m Model) moveTaskRight() (tea.Model, tea.Cmd) {
 // since the move changes the work item for everyone.
 func (m Model) requestMove(t *task.Task, lane task.Status) (tea.Model, tea.Cmd) {
 	if !m.config.IsADOBoard() {
-		return m.applyMove(t, lane, m.mode)
+		return m.applyMove(t, lane)
 	}
-	m.pendingMove = pendingMove{task: t, lane: lane, returnMode: m.mode}
-	m.mode = ModeConfirm
+	m.pendingMove = pendingMove{task: t, lane: lane}
+	m.input = inputConfirm
 	m.inputAction = inputActionMoveLane
 	return m, nil
 }
@@ -2017,12 +1343,12 @@ func (m Model) requestMove(t *task.Task, lane task.Status) (tea.Model, tea.Cmd) 
 // view with its side pane). When the card can't stay selected — moved into a
 // hidden lane or filtered out — a task view falls back to the board rather
 // than showing a different card.
-func (m Model) applyMove(t *task.Task, lane task.Status, fromMode Mode) (tea.Model, tea.Cmd) {
-	m.mode = fromMode
+func (m Model) applyMove(t *task.Task, lane task.Status) (tea.Model, tea.Cmd) {
+	m.closeInput()
 	m.board.MoveTask(t, lane)
 	if !m.selectTask(t) {
 		m.clampSelection()
-		if fromMode == ModeView {
+		if m.state == ViewTask {
 			m.closeTaskView()
 		}
 	}
@@ -2053,17 +1379,17 @@ func (m Model) moveBoardTargets() []config.Board {
 
 func (m Model) startMoveBoard() (tea.Model, tea.Cmd) {
 	if m.selectedTask() == nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setStatus("No task selected")
 		return m, statusCmd
 	}
 	if len(m.moveBoardTargets()) == 0 {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setStatus("No other boards to move this task to")
 		return m, statusCmd
 	}
 	m.moveBoardIndex = 0
-	m.mode = ModeMoveBoard
+	m.setView(ViewMoveBoard)
 	return m, nil
 }
 
@@ -2085,7 +1411,7 @@ func (m Model) handleMoveBoardMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.moveTaskToBoard(&targets[m.moveBoardIndex])
 		}
 	case "esc", "q":
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 	}
 	return m, nil
 }
@@ -2118,7 +1444,7 @@ func resolveTargetStatus(target *config.Board, status task.Status) task.Status {
 // remote item is deleted), so it reappears on the source board on next sync
 // unless it no longer matches that board's query.
 func (m Model) moveTaskToBoard(target *config.Board) (tea.Model, tea.Cmd) {
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	t := m.selectedTask()
 	if t == nil {
 		return m, nil
@@ -2330,74 +1656,58 @@ func (m Model) bodyHeight() int {
 	return max(m.height-m.visibleTopBarHeight()-lipgloss.Height(m.renderFooter()), minBodyHeight)
 }
 
-// displayMode is the mode whose screen is drawn: a lane move awaiting
-// confirmation keeps showing the screen it was started from (task view with
-// its side pane, focus) while the prompt sits in the footer.
-func (m Model) displayMode() Mode {
-	if m.mode == ModeConfirm && m.inputAction == inputActionMoveLane {
-		return m.pendingMove.returnMode
-	}
-	if m.mode == ModeConfirm && m.inputAction == inputActionDelete {
-		return m.deleteReturnMode
-	}
-	if (m.mode == ModeConfirm || m.mode == ModeInput) && isWikiInputAction(m.inputAction) {
-		return m.wiki.returnMode
-	}
-	return m.mode
-}
-
 func (m Model) renderBoard() string {
-	mode := m.displayMode()
+	mode := m.state
 
-	if mode == ModeHelp {
+	if mode == ViewHelp {
 		return m.renderHelp()
 	}
 
-	if mode == ModeView {
+	if mode == ViewTask {
 		return m.renderTaskDetail()
 	}
 
-	if mode == ModeBoardSelector {
+	if mode == ViewBoardSelector {
 		return m.renderBoardSelector()
 	}
 
-	if mode == ModeMoveBoard {
+	if mode == ViewMoveBoard {
 		return m.renderMoveBoardSelector()
 	}
 
-	if mode == ModePATManager {
+	if mode == ViewPATManager {
 		return m.renderPATManager()
 	}
 
-	if mode == ModeADOSetup {
+	if mode == ViewADOSetup {
 		return m.renderADOSetup()
 	}
 
-	if mode == ModeLogs {
+	if mode == ViewLogs {
 		return m.renderLogs()
 	}
 
-	if mode == ModePRPicker {
+	if mode == ViewPRPicker {
 		return m.renderPRPicker()
 	}
 
-	if mode == ModeComments {
+	if mode == ViewComments {
 		return m.renderComments()
 	}
 
-	if mode == ModeFocus {
+	if mode == ViewFocus {
 		return m.renderFocusView()
 	}
 
-	if mode == ModeWiki {
+	if mode == ViewWiki {
 		return m.renderWiki()
 	}
 
-	if mode == ModeWikiView {
+	if mode == ViewWikiPage {
 		return m.renderWikiView()
 	}
 
-	if mode == ModeWikiPicker {
+	if mode == ViewWikiPicker {
 		return m.renderWikiPicker()
 	}
 
@@ -2743,9 +2053,9 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 }
 
 func (m Model) renderFooter() string {
-	if m.mode == ModeInput || m.mode == ModeCommand {
+	if m.input == inputText || m.input == inputCommand {
 		input := InputStyle.Render("> " + m.textInput.View())
-		if m.mode == ModeCommand {
+		if m.input == inputCommand {
 			input = m.renderCommandLine(commandLinePrefix)
 		}
 		if m.inputError == "" {
@@ -2755,20 +2065,20 @@ func (m Model) renderFooter() string {
 		return lipgloss.JoinVertical(lipgloss.Left, inputError, input)
 	}
 
-	if m.mode == ModeTag {
+	if m.input == inputTag {
 		input := InputStyle.Render("@" + m.textInput.View())
 		return lipgloss.JoinVertical(lipgloss.Left, m.tagAutocomplete.render(), input)
 	}
 
-	if m.mode == ModeSearch {
+	if m.input == inputSearch {
 		return m.renderCommandLine(searchLinePrefix)
 	}
 
-	if m.mode == ModeConfirm {
+	if m.input == inputConfirm {
 		if isBulkAction(m.inputAction) {
 			return DialogStyle.Render(m.bulkConfirmPrompt())
 		}
-		if m.inputAction == "clear-lane" {
+		if m.inputAction == inputActionClearLane {
 			return DialogStyle.Render("Archive all tasks in this lane? (y/n)")
 		}
 		if m.inputAction == inputActionMoveLane {
@@ -2783,7 +2093,7 @@ func (m Model) renderFooter() string {
 	return m.renderStatusLine()
 }
 
-const defaultDetailFooterHint = "[q: back, j/k: scroll, ctrl+g: edit in nvim, ctrl+o: open url, ctrl+c: comments]"
+const defaultDetailFooterHint = "[q: back, j/k: scroll, ctrl+g: edit in $EDITOR, ctrl+o: open url, y: copy link]"
 const defaultADODetailFooterHint = "[q: back  H/L: move lane  e: edit title  j/k: scroll  tab: PRs & comments  l: link PR]"
 
 // renderTaskDetail shows the selected card, with its comments beside it
@@ -2800,7 +2110,7 @@ func (m Model) renderTaskDetail() string {
 
 // renderTaskDetailPane renders the selected task's detail — description or
 // ADO summary — inside a bordered box sized to width. footerHint and
-// adoFooterHint let callers (normal ModeView vs. the narrower ModeFocus read
+// adoFooterHint let callers (normal ViewTask vs. the narrower ViewFocus read
 // pane) show keybinding hints that match their own navigation semantics.
 func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string) string {
 	t := m.selectedTask()
@@ -2812,16 +2122,10 @@ func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string)
 		return m.renderADOTaskDetailPane(t, width, adoFooterHint)
 	}
 
-	m.mdRenderer.SetWidth(width - detailPaneContentInsetCols)
-
-	content, err := os.ReadFile(t.FilePath)
+	lines, err := m.localDetailLines(t, width)
 	if err != nil {
 		return DialogStyle.Render("Error reading task: " + err.Error())
 	}
-
-	rendered := m.mdRenderer.Render(task.NumberCheckboxes(string(content), firstCheckboxNumber))
-
-	lines := strings.Split(rendered, "\n")
 	availableHeight := m.bodyHeight() - detailPaneChromeRows
 
 	if m.viewScroll >= len(lines) {
@@ -2872,6 +2176,39 @@ func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string)
 			footer,
 		),
 	)
+}
+
+// localDetailLines renders a markdown card's file for a detail pane width wide.
+func (m Model) localDetailLines(t *task.Task, width int) ([]string, error) {
+	content, err := os.ReadFile(t.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	m.mdRenderer.SetWidth(width - detailPaneContentInsetCols)
+	rendered := m.mdRenderer.Render(task.NumberCheckboxes(string(content), firstCheckboxNumber))
+	return strings.Split(rendered, "\n"), nil
+}
+
+// taskViewBottomScroll is the scroll that shows the last lines of the card in the task view.
+func (m Model) taskViewBottomScroll() int {
+	t := m.selectedTask()
+	if t == nil {
+		return 0
+	}
+	width := m.width
+	if m.viewCommentsPane {
+		width -= m.commentsSidePaneWidth()
+	}
+	visibleRows := m.bodyHeight() - detailPaneChromeRows
+	if t.ADOItemID > 0 {
+		lines := m.adoDetailBodyLines(t, width-detailPaneContentInsetCols)
+		return max(len(lines)-(visibleRows-readPaneFixedRows), 0)
+	}
+	lines, err := m.localDetailLines(t, width)
+	if err != nil {
+		return 0
+	}
+	return max(len(lines)-(visibleRows-localDetailFooterRows), 0)
 }
 
 // adoDetailBodyLines renders the work item's description and repro steps
@@ -2950,11 +2287,11 @@ func (m Model) renderReadPane(width, scroll int, heading, meta string, lines []s
 	)
 }
 
-// focusReadFooterHint and focusReadADOFooterHint mirror the ModeView
-// footers but describe ModeFocus's own navigation: j/k and h/l move the
-// selection instead of scrolling, so ctrl+u/ctrl+f take over scrolling.
-const focusReadFooterHint = "[tab: back, ctrl+u/ctrl+f: scroll, ctrl+g: edit in nvim, ctrl+o: open url, ctrl+c: comments]"
-const focusReadADOFooterHint = "[tab: back  H/L: move lane  e: edit title  ctrl+u/ctrl+f: scroll]"
+// focusReadFooterHint and focusReadADOFooterHint mirror the ViewTask
+// footers but describe ViewFocus's own navigation: j/k and h/l move the
+// selection instead of scrolling, so ctrl+u/ctrl+d take over scrolling.
+const focusReadFooterHint = "[tab: back, ctrl+u/ctrl+d: scroll, ctrl+g: edit in $EDITOR, ctrl+o: open url, y: copy link]"
+const focusReadADOFooterHint = "[tab: back  H/L: move lane  e: edit title  ctrl+u/ctrl+d: scroll  c: comments]"
 
 // renderFocusView lays out the fullscreen focus mode: a wide read pane on
 // the left showing the selected task, and the active lane's list on the
@@ -3016,7 +2353,7 @@ func (m Model) handleBoardSelectorMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.toggleBoardDisabled(m.boardSelectorIndex)
 		}
 	case "a":
-		m.mode = ModeInput
+		m.input = inputText
 		m.inputAction = "new-board-name"
 		m.textInput.Reset()
 		m.textInput.Placeholder = "Board name..."
@@ -3034,7 +2371,7 @@ func (m Model) handleBoardSelectorMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.promptBoardName(m.boardSelectorIndex, inputActionRenameBoard)
 		}
 	case "esc", "q":
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 	}
 	return m, nil
 }
@@ -3054,7 +2391,7 @@ func (m Model) editBoard(index int) (tea.Model, tea.Cmd) {
 // its current one; action decides what happens with the answer.
 func (m Model) promptBoardName(index int, action string) (tea.Model, tea.Cmd) {
 	m.promptedBoard = boardEdit{index: index, name: m.config.Boards[index].Name}
-	m.mode = ModeInput
+	m.input = inputText
 	m.inputAction = action
 	m.textInput.Reset()
 	m.textInput.SetValue(m.promptedBoard.name)
@@ -3069,7 +2406,7 @@ func (m Model) promptBoardName(index int, action string) (tea.Model, tea.Cmd) {
 func (m Model) renameBoard(name string) (tea.Model, tea.Cmd) {
 	board := m.config.Boards[m.promptedBoard.index]
 	board.Name = name
-	m.mode = ModeBoardSelector
+	m.setView(ViewBoardSelector)
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
 		statusCmd := m.setError("Error renaming board", err)
 		return m, statusCmd
@@ -3117,7 +2454,7 @@ func (m Model) saveLocalBoardEdit(name, directory string) (tea.Model, tea.Cmd) {
 	board.Name = name
 	board.Directory = directory
 	if err := m.config.ReplaceBoardAt(m.promptedBoard.index, board); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error updating board", err)
 		return m, statusCmd
 	}
@@ -3126,7 +2463,7 @@ func (m Model) saveLocalBoardEdit(name, directory string) (tea.Model, tea.Cmd) {
 
 func (m Model) createBoard(name, directory string) (tea.Model, tea.Cmd) {
 	if err := m.config.AddBoard(name, directory); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error adding board", err)
 		return m, statusCmd
 	}
@@ -3135,7 +2472,7 @@ func (m Model) createBoard(name, directory string) (tea.Model, tea.Cmd) {
 
 func (m Model) saveAndOpenLocalBoard(name string) (tea.Model, tea.Cmd) {
 	if err := m.config.Save(); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error saving config", err)
 		return m, statusCmd
 	}
@@ -3170,14 +2507,14 @@ func (m Model) cycleRecentBoard() (tea.Model, tea.Cmd) {
 func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.config.CurrentBoard = name
 	if err := m.config.Save(); err != nil {
-		m.mode = ModeNormal
+		m.setView(ViewBoard)
 		statusCmd := m.setError("Error saving config", err)
 		return m, statusCmd
 	}
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0
 	m.activeTask = 0
-	m.mode = ModeNormal
+	m.setView(ViewBoard)
 	m.lastSyncTime = time.Time{}
 	m.minimizedLanes = make(map[task.Status]bool)
 	m.typeFilter = typeFilter{}

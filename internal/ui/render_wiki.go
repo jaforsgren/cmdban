@@ -31,7 +31,7 @@ const (
 	wikiBreadcrumbSep   = " › "
 	wikiFavoriteMarker  = " ★"
 
-	wikiPreviewFooterHint = "[tab: close preview  enter: read  ctrl+u/ctrl+f: scroll  ctrl+g: edit in nvim  ctrl+o: open in browser]"
+	wikiPreviewFooterHint = "[tab: close preview  enter: read  ctrl+u/ctrl+d: scroll  ctrl+g: edit in nvim  ctrl+o: open in browser]"
 	wikiViewFooterHint    = "[q: back  j/k: scroll  ctrl+g: edit in nvim  M: markdown  ctrl+o: open in browser  f/F: favorite / favorites  r: refresh]"
 	wikiEmptyHint         = "No wikis yet — press a and paste a wiki page URL"
 	wikiEmptyPage         = "*(empty page)*"

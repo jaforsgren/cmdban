@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,4 +53,11 @@ func runCmd(t *testing.T, m Model, cmd tea.Cmd) Model {
 	}
 	updated, _ := m.Update(msg)
 	return updated.(Model)
+}
+
+// runCommandLine runs line as if typed after ":".
+func runCommandLine(m Model, line string) (Model, tea.Cmd) {
+	name, args, _ := strings.Cut(line, " ")
+	updated, cmd := m.commandRegistry.ExecuteCommand(m, name, strings.Fields(args))
+	return updated.(Model), cmd
 }

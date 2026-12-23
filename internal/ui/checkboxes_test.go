@@ -30,8 +30,8 @@ func TestCheckboxChordStagesADOChangeWithoutACommand(t *testing.T) {
 	if !isStatusOnly(cmd) {
 		t.Fatal("toggle returned a command, want nothing sent to ADO")
 	}
-	if m.mode != ModeNormal {
-		t.Fatalf("mode = %v, want the board", m.mode)
+	if !m.isInView(ViewBoard) {
+		t.Fatalf("mode = %v, want the board", m.state)
 	}
 	if card.Description != "- [ ] one\n- [x] two" {
 		t.Fatalf("description = %q", card.Description)
@@ -78,7 +78,7 @@ func TestDeleteAnswerStillWorksFromCheckboxPrompt(t *testing.T) {
 
 	updated, _ := m.handleConfirmMode(keyMsgFor("n"))
 
-	if got := updated.(Model).mode; got != ModeNormal {
+	if got := updated.(Model).state; got != ViewBoard {
 		t.Fatalf("mode = %v, want the board", got)
 	}
 }
@@ -109,16 +109,16 @@ func TestADODetailShowsAuthor(t *testing.T) {
 
 func TestCheckboxChordStaysInTaskView(t *testing.T) {
 	m, card := checkboxTestModel(t)
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	m = pressKey(t, m, checkboxPrefixKey)
-	if got := m.displayMode(); got != ModeView {
+	if got := m.state; got != ViewTask {
 		t.Fatalf("display mode during prompt = %v, want task view", got)
 	}
 	m = pressKey(t, m, "1")
 
-	if m.mode != ModeView {
-		t.Fatalf("mode = %v, want task view", m.mode)
+	if !m.isInView(ViewTask) {
+		t.Fatalf("mode = %v, want task view", m.state)
 	}
 	if card.CheckboxDone != 1 {
 		t.Fatalf("done = %d, want 1", card.CheckboxDone)
@@ -127,29 +127,29 @@ func TestCheckboxChordStaysInTaskView(t *testing.T) {
 
 func TestCancelledDeleteReturnsToTaskView(t *testing.T) {
 	m, _ := checkboxTestModel(t)
-	m.mode = ModeView
+	m.setView(ViewTask)
 
 	m = pressKey(t, pressKey(t, m, checkboxPrefixKey), "n")
 
-	if m.mode != ModeView {
-		t.Fatalf("mode = %v, want task view", m.mode)
+	if !m.isInView(ViewTask) {
+		t.Fatalf("mode = %v, want task view", m.state)
 	}
 }
 
 func TestCtrlSStartsSaveFromEveryCardScreen(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeView, ModeFocus} {
+	for _, mode := range []ViewState{ViewBoard, ViewTask, ViewFocus} {
 		m, _ := checkboxTestModel(t)
 		updated, _ := m.toggleCheckbox(1)
 		m = updated.(Model)
-		m.mode = mode
+		m.setView(mode)
 
 		got, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
 
 		if cmd == nil {
 			t.Errorf("mode %v: ctrl+s returned no save command", mode)
 		}
-		if got.(Model).mode != mode {
-			t.Errorf("mode = %v, want %v", got.(Model).mode, mode)
+		if got.(Model).state != mode {
+			t.Errorf("mode = %v, want %v", got.(Model).state, mode)
 		}
 	}
 }
@@ -161,15 +161,15 @@ func TestSKeyNoLongerSavesFromDeletePrompt(t *testing.T) {
 
 	got, cmd := m.Update(keyMsgFor("s"))
 
-	if cmd != nil || got.(Model).mode != ModeConfirm {
-		t.Fatalf("s in the delete prompt: cmd set = %v, mode = %v", cmd != nil, got.(Model).mode)
+	if cmd != nil || got.(Model).input != inputConfirm {
+		t.Fatalf("s in the delete prompt: cmd set = %v, mode = %v", cmd != nil, got.(Model).state)
 	}
 }
 
 func TestTopBarLeadsWithCheckboxSaveOnADOScreens(t *testing.T) {
-	for _, mode := range []Mode{ModeNormal, ModeView, ModeFocus} {
+	for _, mode := range []ViewState{ViewBoard, ViewTask, ViewFocus} {
 		m, _ := checkboxTestModel(t)
-		m.mode = mode
+		m.setView(mode)
 
 		if got := m.contextualShortcuts()[0].key; got != checkboxSaveKey {
 			t.Errorf("mode %v: first shortcut = %q, want %q", mode, got, checkboxSaveKey)
