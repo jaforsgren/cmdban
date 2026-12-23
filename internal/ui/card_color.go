@@ -23,6 +23,8 @@ const (
 	firstCardColorNumber = 1
 )
 
+var cardColorPromptTextStyle = lipgloss.NewStyle().Foreground(TextColor)
+
 var cardColorChord = fmt.Sprintf("%s %s-%d", cardColorPrefixKey, cardColorClearKey, config.MaxCardColors)
 
 // cardGlyph picks the marker shown in front of a card: the work item type on
@@ -62,16 +64,17 @@ func (m Model) startCardColorChord() (tea.Model, tea.Cmd) {
 
 // cardColorPrompt lists each preset with its key so the chord's second key
 // doesn't have to be memorised, each diamond drawn in its preset's colour.
-// The text around the diamonds is styled too: a diamond's colour reset would
-// otherwise strip the status line's message colour from what follows it.
+// Every text fragment is styled on its own because each diamond's colour
+// reset would otherwise drop the text after it back to the status line's
+// message colour.
 func (m Model) cardColorPrompt() string {
-	parts := []string{cardColorClearKey + " clear"}
+	parts := []string{cardColorPromptTextStyle.Render(cardColorClearKey + " clear")}
 	for i, cardColor := range m.config.SelectableCardColors() {
 		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
-		parts = append(parts, statusLineMessageStyle.Render(fmt.Sprintf("%d ", firstCardColorNumber+i))+
-			glyph+statusLineMessageStyle.Render(" "+cardColor.Name))
+		parts = append(parts, cardColorPromptTextStyle.Render(fmt.Sprintf("%d ", firstCardColorNumber+i))+
+			glyph+cardColorPromptTextStyle.Render(" "+cardColor.Name))
 	}
-	return statusLineMessageStyle.Render("Color: ") + strings.Join(parts, statusLineMessageStyle.Render("  "))
+	return cardColorPromptTextStyle.Render("Color: ") + strings.Join(parts, cardColorPromptTextStyle.Render("  "))
 }
 
 // handleCardColorChord completes a C chord. It reports false for keys that

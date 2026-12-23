@@ -117,13 +117,20 @@ func TestCardColorShortcutShownOnlyOnMarkdownBoards(t *testing.T) {
 	}
 }
 
-func TestCardColorPromptDrawsEachDiamondInItsPresetColor(t *testing.T) {
+func TestCardColorPromptDrawsTextWhiteAndDiamondsInPresetColors(t *testing.T) {
 	previousProfile := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(previousProfile) })
 	m, _ := newCardColorTestModel(t)
 
 	prompt := m.cardColorPrompt()
+
+	if !strings.HasPrefix(prompt, cardColorPromptTextStyle.Render("Color: ")) {
+		t.Errorf("prompt text is not in the prompt text colour: %q", prompt)
+	}
+	if !strings.Contains(prompt, cardColorPromptTextStyle.Render(cardColorClearKey+" clear")) {
+		t.Errorf("clear hint is not in the prompt text colour: %q", prompt)
+	}
 
 	for _, cardColor := range m.config.SelectableCardColors() {
 		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
