@@ -215,7 +215,7 @@ func (m Model) renderSidePane(width, height int) string {
 }
 
 func (m Model) sidePaneCommentsHeight() int {
-	return max(m.bodyHeight()-lipgloss.Height(m.renderPullRequestSection(m.commentsSidePaneWidth())), minSidePaneCommentRows)
+	return max(m.contentHeight()-lipgloss.Height(m.renderPullRequestSection(m.commentsSidePaneWidth())), minSidePaneCommentRows)
 }
 
 func (m Model) renderPullRequestSection(width int) string {

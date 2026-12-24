@@ -48,7 +48,7 @@ var (
 // renderWikiPicker lays the picker out like telescope: the prompt over the
 // results on the left, the selected page's text on the right.
 func (m Model) renderWikiPicker() string {
-	height := m.bodyHeight()
+	height := m.contentHeight()
 	listWidth := m.width * wikiPickerListShareNum / wikiPickerListShareDen
 	previewWidth := m.width - listWidth
 

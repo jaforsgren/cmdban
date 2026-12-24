@@ -56,7 +56,7 @@ func (m Model) renderWikiView() string {
 
 // renderWikiList draws the wiki tree as a single lane, one line per page.
 func (m Model) renderWikiList(width int) string {
-	availableHeight := max(m.bodyHeight()-laneBorderRows, minBodyHeight)
+	availableHeight := max(m.contentHeight()-laneBorderRows, minContentHeight)
 	laneWidth := GetLaneWidth(width, 1)
 	textWidth := max(laneWidth-wikiListChromeCols, 1)
 

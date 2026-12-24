@@ -15,6 +15,8 @@ const (
 	statusLineClockInterval = time.Second
 	commandLinePrefix       = ":"
 	searchLinePrefix        = "/"
+	textLinePrefix          = "> "
+	tagLinePrefix           = "@"
 )
 
 var (
@@ -47,7 +49,7 @@ func (m Model) renderStatusLine() string {
 	if m.message != "" {
 		line += separator + statusLineMessageStyle.Render(m.message)
 	}
-	return commandLineStyle.Render(ansi.Truncate(line, max(m.width-footerPaddingCols, 0), "…"))
+	return commandLineStyle.Render(ansi.Truncate(line, max(m.width-footerPaddingCols, 0), truncationTail))
 }
 
 func (m Model) statusLineSegments() []string {

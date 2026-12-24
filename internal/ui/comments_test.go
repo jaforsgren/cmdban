@@ -75,7 +75,7 @@ func TestCommentsViewScrollIsClamped(t *testing.T) {
 	m := withLoadedComments(pressKey(t, adoTestModel(t, adoTestConfig()), "c"), testComments(20))
 
 	m = pressKey(t, m, "G")
-	maxScroll := m.maxCommentsScroll(m.width, m.bodyHeight())
+	maxScroll := m.maxCommentsScroll(m.width, m.contentHeight())
 	if maxScroll == 0 || m.commentsScroll != maxScroll {
 		t.Fatalf("commentsScroll = %d after G, want max %d (> 0)", m.commentsScroll, maxScroll)
 	}

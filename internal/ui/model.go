@@ -31,7 +31,6 @@ import (
 )
 
 const (
-	minBodyHeight       = 5
 	moveConfirmTitleMax = 50
 	// A minimized lane shows only the first letters of its name; its width
 	// adds LaneStyle's horizontal padding around that label.
@@ -1640,23 +1639,8 @@ func (m *Model) clampSelection() {
 	}
 }
 
-func (m Model) View() string {
-	if m.width == 0 {
-		return "Loading..."
-	}
-
-	if m.config.TopBarHidden {
-		return lipgloss.JoinVertical(lipgloss.Left, m.renderBoard(), m.renderFooter())
-	}
-	return lipgloss.JoinVertical(lipgloss.Left, m.renderTopBar(), m.renderBoard(), m.renderFooter())
-}
-
-// bodyHeight is the number of rows left between the top bar and the footer.
-func (m Model) bodyHeight() int {
-	return max(m.height-m.visibleTopBarHeight()-lipgloss.Height(m.renderFooter()), minBodyHeight)
-}
-
-func (m Model) renderBoard() string {
+// renderContent draws the current view, before View fits it to contentHeight.
+func (m Model) renderContent() string {
 	mode := m.state
 
 	if mode == ViewHelp {
@@ -1782,7 +1766,7 @@ func (m Model) renderLane(index int, status task.Status, width int, minimized bo
 	statusName := strings.ToUpper(string(status))
 	count := cardCount(tasks)
 
-	availableHeight := max(m.bodyHeight()-laneBorderRows, minBodyHeight)
+	availableHeight := max(m.contentHeight()-laneBorderRows, minContentHeight)
 
 	if minimized {
 		header := headerStyle.Padding(0).Width(minimizedLaneLabelWidth).Render(minimizedLaneLabel(statusName))
@@ -2052,47 +2036,6 @@ func (m Model) renderTask(t *task.Task, selected bool, width int, groupColor lip
 	return lipgloss.JoinHorizontal(lipgloss.Top, box, bar)
 }
 
-func (m Model) renderFooter() string {
-	if m.input == inputText || m.input == inputCommand {
-		input := InputStyle.Render("> " + m.textInput.View())
-		if m.input == inputCommand {
-			input = m.renderCommandLine(commandLinePrefix)
-		}
-		if m.inputError == "" {
-			return input
-		}
-		inputError := WarningStyle.Render("  " + m.inputError)
-		return lipgloss.JoinVertical(lipgloss.Left, inputError, input)
-	}
-
-	if m.input == inputTag {
-		input := InputStyle.Render("@" + m.textInput.View())
-		return lipgloss.JoinVertical(lipgloss.Left, m.tagAutocomplete.render(), input)
-	}
-
-	if m.input == inputSearch {
-		return m.renderCommandLine(searchLinePrefix)
-	}
-
-	if m.input == inputConfirm {
-		if isBulkAction(m.inputAction) {
-			return DialogStyle.Render(m.bulkConfirmPrompt())
-		}
-		if m.inputAction == inputActionClearLane {
-			return DialogStyle.Render("Archive all tasks in this lane? (y/n)")
-		}
-		if m.inputAction == inputActionMoveLane {
-			return DialogStyle.Render(m.moveConfirmPrompt())
-		}
-		if isWikiInputAction(m.inputAction) {
-			return DialogStyle.Render(m.wikiInputPrompt())
-		}
-		return DialogStyle.Render(m.deleteConfirmPrompt())
-	}
-
-	return m.renderStatusLine()
-}
-
 const defaultDetailFooterHint = "[q: back, j/k: scroll, ctrl+g: edit in $EDITOR, ctrl+o: open url, y: copy link]"
 const defaultADODetailFooterHint = "[q: back  H/L: move lane  e: edit title  j/k: scroll  tab: PRs & comments  l: link PR]"
 
@@ -2126,7 +2069,7 @@ func (m Model) renderTaskDetailPane(width int, footerHint, adoFooterHint string)
 	if err != nil {
 		return DialogStyle.Render("Error reading task: " + err.Error())
 	}
-	availableHeight := m.bodyHeight() - detailPaneChromeRows
+	availableHeight := m.contentHeight() - detailPaneChromeRows
 
 	if m.viewScroll >= len(lines) {
 		m.viewScroll = len(lines) - 1
@@ -2199,7 +2142,7 @@ func (m Model) taskViewBottomScroll() int {
 	if m.viewCommentsPane {
 		width -= m.commentsSidePaneWidth()
 	}
-	visibleRows := m.bodyHeight() - detailPaneChromeRows
+	visibleRows := m.contentHeight() - detailPaneChromeRows
 	if t.ADOItemID > 0 {
 		lines := m.adoDetailBodyLines(t, width-detailPaneContentInsetCols)
 		return max(len(lines)-(visibleRows-readPaneFixedRows), 0)
@@ -2259,7 +2202,7 @@ const readPaneFixedRows = 6
 // renderReadPane draws a bordered pane sized to width: heading, meta line,
 // the body lines from scroll on, and a footer hint.
 func (m Model) renderReadPane(width, scroll int, heading, meta string, lines []string, footerHint string) string {
-	availableHeight := m.bodyHeight() - detailPaneChromeRows
+	availableHeight := m.contentHeight() - detailPaneChromeRows
 
 	separator := MutedStyle.
 		Render(strings.Repeat("─", width-detailPaneContentInsetCols))

@@ -273,8 +273,8 @@ func TestXRemovesAWikiAfterConfirming(t *testing.T) {
 	cfg := savableConfig(t, wikiTestConfig())
 	cfg.Wikis = wikiTestConfig().Wikis
 	m := pressKey(t, wikiTestModel(t, cfg), "x")
-	if m.input != inputConfirm || !strings.Contains(m.renderFooter(), "Remove wiki \"Krav\"") {
-		t.Fatalf("mode = %v, footer = %q; want a removal confirmation", m.state, m.renderFooter())
+	if m.input != inputConfirm || !strings.Contains(m.renderCommandBar(), "Remove wiki \"Krav\"") {
+		t.Fatalf("mode = %v, footer = %q; want a removal confirmation", m.state, m.renderCommandBar())
 	}
 
 	m = pressKey(t, m, "y")
@@ -329,8 +329,8 @@ func TestAChangedWikiEditAsksBeforePublishing(t *testing.T) {
 	if m.input != inputConfirm || m.state != ViewWiki {
 		t.Fatalf("mode = %v, display = %v; want a confirmation over the wiki screen", m.state, m.state)
 	}
-	if !strings.Contains(m.renderFooter(), "Publish your changes to \"Krav\"") {
-		t.Fatalf("footer = %q, want the publish prompt", m.renderFooter())
+	if !strings.Contains(m.renderCommandBar(), "Publish your changes to \"Krav\"") {
+		t.Fatalf("footer = %q, want the publish prompt", m.renderCommandBar())
 	}
 
 	m = pressKey(t, m, "n")

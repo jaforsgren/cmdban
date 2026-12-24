@@ -11,7 +11,7 @@ import (
 )
 
 func plainFooter(m Model) string {
-	return ansi.Strip(m.renderFooter())
+	return ansi.Strip(m.renderStatusBar())
 }
 
 func TestStatusLineShowsModeTasksBoardAndSync(t *testing.T) {
@@ -56,7 +56,7 @@ func TestStatusLineAppendsMessage(t *testing.T) {
 	m, _ := newVisualModel(t, "one")
 	m.message = "Saved"
 
-	if footer := plainFooter(m); !strings.HasSuffix(strings.TrimSpace(footer), statusLineSeparator+"Saved") {
+	if footer := ansi.Strip(m.renderStatusLine()); !strings.HasSuffix(strings.TrimSpace(footer), statusLineSeparator+"Saved") {
 		t.Fatalf("footer = %q, want it to end with the message", footer)
 	}
 }
@@ -88,7 +88,7 @@ func TestStatusLineStaysOneRowOnNarrowTerminal(t *testing.T) {
 	m.width = 30
 	m.message = strings.Repeat("long message ", 10)
 
-	footer := m.renderFooter()
+	footer := m.renderStatusLine()
 	if height := lipgloss.Height(footer); height != 1 {
 		t.Fatalf("footer height = %d, want 1", height)
 	}
@@ -102,7 +102,7 @@ func TestCommandLineIsOneRowWithColonPrefix(t *testing.T) {
 	m = sendVisualKey(t, m, ":")
 	m.textInput.SetValue("move done")
 
-	footer := m.renderFooter()
+	footer := m.renderCommandBar()
 	if height := lipgloss.Height(footer); height != 1 {
 		t.Fatalf("command line height = %d, want 1", height)
 	}
@@ -117,7 +117,7 @@ func TestSearchLineIsOneRowWithSlashPrefix(t *testing.T) {
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("auth")})
 	m = updated.(Model)
 
-	footer := m.renderFooter()
+	footer := m.renderCommandBar()
 	if height := lipgloss.Height(footer); height != 1 {
 		t.Fatalf("search line height = %d, want 1", height)
 	}

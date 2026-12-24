@@ -119,7 +119,7 @@ func (m Model) withDisplayedMentions(comments []azuredevops.Comment) []azuredevo
 }
 
 func (m Model) handleCommentsMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	maxScroll := m.maxCommentsScroll(m.width, m.bodyHeight())
+	maxScroll := m.maxCommentsScroll(m.width, m.contentHeight())
 	switch msg.String() {
 	case "j", "down":
 		m.commentsScroll = min(m.commentsScroll+1, maxScroll)
@@ -247,7 +247,7 @@ func (m Model) scrollCommentsPane(delta int) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) renderComments() string {
-	return m.renderCommentsPane(m.width, m.bodyHeight())
+	return m.renderCommentsPane(m.width, m.contentHeight())
 }
 
 // renderCommentsPane renders the loaded comments in a bordered box of the

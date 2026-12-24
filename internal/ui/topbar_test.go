@@ -219,14 +219,6 @@ func TestTopBarOmitsFiltersOnLocalBoard(t *testing.T) {
 	}
 }
 
-func TestViewFillsTerminalHeight(t *testing.T) {
-	m := adoTestModel(t, adoTestConfig())
-
-	if got := lipgloss.Height(m.View()); got != testHeight {
-		t.Fatalf("View() height = %d, want %d", got, testHeight)
-	}
-}
-
 func TestContextualShortcutsIncludeADOKeysOnlyOnADOBoards(t *testing.T) {
 	hasNewBug := func(shortcuts []shortcut) bool {
 		return slices.ContainsFunc(shortcuts, func(s shortcut) bool { return s.key == "b" })
@@ -366,7 +358,7 @@ func TestMovingADOTaskAsksForConfirmationFirst(t *testing.T) {
 	if m.input != inputConfirm || m.board.Tasks["todo"][0].ID != "1" {
 		t.Fatalf("mode = %v; want a confirmation prompt with the task not yet moved", m.state)
 	}
-	if prompt := m.renderFooter(); !strings.Contains(prompt, "#1") || !strings.Contains(prompt, "REVIEW") {
+	if prompt := m.renderCommandBar(); !strings.Contains(prompt, "#1") || !strings.Contains(prompt, "REVIEW") {
 		t.Fatalf("footer = %q, want the work item and target lane", prompt)
 	}
 

@@ -182,7 +182,7 @@ func packHelpColumns(blocks []string, heights []int, limit int) [][]string {
 // body area.
 func (m Model) renderHelp() string {
 	lines := m.helpContentLines()
-	height := m.bodyHeight()
+	height := m.contentHeight()
 	start := min(m.viewScroll, max(len(lines)-height, 0))
 	end := min(start+height, len(lines))
 	return lipgloss.NewStyle().Padding(0, 1).Render(strings.Join(lines[start:end], "\n"))
@@ -191,7 +191,7 @@ func (m Model) renderHelp() string {
 // maxHelpScroll is the furthest the help view can scroll before its last
 // line reaches the bottom of the body area.
 func (m Model) maxHelpScroll() int {
-	return max(len(m.helpContentLines())-m.bodyHeight(), 0)
+	return max(len(m.helpContentLines())-m.contentHeight(), 0)
 }
 
 func (m Model) openHelp() (tea.Model, tea.Cmd) {
