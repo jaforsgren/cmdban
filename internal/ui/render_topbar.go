@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/pat"
 	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
@@ -401,7 +402,7 @@ func shortcutsForView(view ViewState) []shortcut {
 	case ViewPRPicker:
 		return []shortcut{{taskNavigationKeys, "navigate"}, {"enter", "link PR"}, {closeKey, "cancel"}}
 	case ViewPATManager:
-		return []shortcut{{taskNavigationKeys, "navigate"}, {"a", "add"}, {"x", "delete"}, {"space", "reveal"}, {closeKey, "close"}}
+		return []shortcut{{taskNavigationKeys, "navigate"}, {pat.KeyAdd, "add"}, {pat.KeyEdit, "edit"}, {pat.KeyDelete, "delete"}, {pat.KeyReveal, "reveal"}, {closeKey, "close"}}
 	case ViewLogs:
 		return []shortcut{{taskNavigationKeys, "scroll"}, {topBottomKeys, "top/bottom"}, {"x", "clear"}, {closeKey, "close"}}
 	case ViewComments:

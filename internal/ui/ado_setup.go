@@ -275,7 +275,7 @@ func (m Model) handleADOSetupSelectList(msg tea.KeyMsg, items []string, onSelect
 }
 
 func (m Model) discoverOrgs() tea.Msg {
-	token, ok := m.patStore.Get(m.adoSetup.patAlias)
+	token, ok := m.patStore.Token(m.adoSetup.patAlias)
 	if !ok {
 		return adoOrgsDiscoveryFailedMsg{fmt.Errorf("PAT %q not found", m.adoSetup.patAlias)}
 	}
@@ -287,7 +287,7 @@ func (m Model) discoverOrgs() tea.Msg {
 }
 
 func (m Model) discoverProjects() tea.Msg {
-	token, ok := m.patStore.Get(m.adoSetup.patAlias)
+	token, ok := m.patStore.Token(m.adoSetup.patAlias)
 	if !ok {
 		return errMsg{fmt.Errorf("PAT %q not found", m.adoSetup.patAlias)}
 	}
@@ -299,7 +299,7 @@ func (m Model) discoverProjects() tea.Msg {
 }
 
 func (m Model) discoverTeams() tea.Msg {
-	token, ok := m.patStore.Get(m.adoSetup.patAlias)
+	token, ok := m.patStore.Token(m.adoSetup.patAlias)
 	if !ok {
 		return errMsg{fmt.Errorf("PAT %q not found", m.adoSetup.patAlias)}
 	}
@@ -311,7 +311,7 @@ func (m Model) discoverTeams() tea.Msg {
 }
 
 func (m Model) discoverBoard() tea.Msg {
-	token, ok := m.patStore.Get(m.adoSetup.patAlias)
+	token, ok := m.patStore.Token(m.adoSetup.patAlias)
 	if !ok {
 		return errMsg{fmt.Errorf("PAT %q not found", m.adoSetup.patAlias)}
 	}
@@ -337,7 +337,7 @@ func (m Model) handleADOBoardDiscovered(board azuredevops.KanbanBoardDetail) (te
 }
 
 func (m Model) discoverIterations() tea.Msg {
-	token, ok := m.patStore.Get(m.adoSetup.patAlias)
+	token, ok := m.patStore.Token(m.adoSetup.patAlias)
 	if !ok {
 		return errMsg{fmt.Errorf("PAT %q not found", m.adoSetup.patAlias)}
 	}
@@ -660,7 +660,7 @@ func (m Model) refreshADOBoardLayout(boardLevel string) (tea.Model, tea.Cmd) {
 	}
 	statusCmd := m.setStatus("Fetching board columns...")
 	return m, tea.Batch(statusCmd, func() tea.Msg {
-		token, ok := m.patStore.Get(adoCfg.PAT)
+		token, ok := m.patStore.Token(adoCfg.PAT)
 		if !ok {
 			return errMsg{fmt.Errorf("PAT %q not found — run :pats to add it", adoCfg.PAT)}
 		}

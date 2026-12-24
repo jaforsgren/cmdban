@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jaforsgren/cmdban/internal/app"
+	"github.com/jaforsgren/cmdban/internal/appdir"
 	"github.com/jaforsgren/cmdban/internal/applog"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/checkboxdraft"
@@ -58,6 +59,8 @@ const (
 	settingsDirArgument      = "dir"
 	settingsUsage            = "Usage: settings dir <path>"
 	inputActionClearLane     = "clear-lane"
+	inputActionPATName       = "pat-name"
+	inputActionPATToken      = "pat-token"
 )
 
 // boardEdit identifies the board being edited by its position, since board
@@ -204,9 +207,10 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 	mdStyles := markdown.DefaultStyles(ColorMarkdownAccent)
 	mdRenderer := markdown.NewRenderer(mdStyles)
 
-	patStore, err := pat.Load()
+	patsPath := appdir.Path(appdir.PATsFile)
+	patStore, err := pat.Load(patsPath, appdir.WriteFile)
 	if err != nil {
-		patStore = &pat.Store{}
+		patStore = pat.New(patsPath, appdir.WriteFile)
 	}
 
 	commentReads, err := loadCommentReads()
@@ -275,7 +279,7 @@ func (m Model) taskService() *app.TaskService {
 }
 
 func (m Model) adoProvider() *azuredevops.Provider {
-	return azuredevops.NewProvider(m.config.ActiveBoard().AzureDevOps, m.patStore.Get, m.logs.Log)
+	return azuredevops.NewProvider(m.config.ActiveBoard().AzureDevOps, m.patStore.Token, m.logs.Log)
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -587,24 +591,11 @@ func (m Model) handleInputMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			return m.renameBoard(value)
-		case "pat-name":
+		case inputActionPATName:
 			m.pendingPATName = value
-			m.inputAction = "pat-token"
-			m.textInput.Reset()
-			m.textInput.Placeholder = "PAT token..."
-			m.textInput.EchoMode = textinput.EchoPassword
-			return m, textinput.Blink
-		case "pat-token":
-			m.patStore.Set(m.pendingPATName, value)
-			m.setView(ViewPATManager)
-			m.textInput.Reset()
-			m.textInput.EchoMode = textinput.EchoNormal
-			if err := m.patStore.Save(); err != nil {
-				statusCmd := m.setError("Error saving PAT", err)
-				return m, statusCmd
-			}
-			statusCmd := m.setStatus(fmt.Sprintf("PAT %q saved", m.pendingPATName))
-			return m, statusCmd
+			return m, m.promptPATToken()
+		case inputActionPATToken:
+			return m.savePATToken(value)
 		case "ado-url":
 			if value == "" {
 				m.setView(ViewADOSetup)
@@ -815,36 +806,43 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.revealedPATIndex = -1
 
-	case " ":
+	case pat.KeyReveal:
 		if m.revealedPATIndex == m.patSelectorIndex {
 			m.revealedPATIndex = -1
 		} else {
 			m.revealedPATIndex = m.patSelectorIndex
 		}
 
-	case "a":
+	case pat.KeyAdd:
 		m.input = inputText
-		m.inputAction = "pat-name"
+		m.inputAction = inputActionPATName
 		m.textInput.Reset()
 		m.textInput.Placeholder = "PAT name (e.g. myorg)..."
 		m.textInput.EchoMode = textinput.EchoNormal
 		m.textInput.Focus()
 		return m, textinput.Blink
 
-	case keyDelete:
+	case pat.KeyEdit:
+		if m.patSelectorIndex < len(pats) {
+			m.input = inputText
+			m.pendingPATName = pats[m.patSelectorIndex].Name
+			return m, m.promptPATToken()
+		}
+
+	case pat.KeyDelete:
 		if m.patSelectorIndex < len(pats) {
 			name := pats[m.patSelectorIndex].Name
-			m.patStore.Delete(name)
+			if err := m.patStore.Delete(name); err != nil {
+				return m, m.setError("Error deleting PAT", err)
+			}
 			if m.patSelectorIndex >= len(m.patStore.PATs) {
 				m.patSelectorIndex = max(0, len(m.patStore.PATs)-1)
 			}
 			m.revealedPATIndex = -1
 			if err := m.patStore.Save(); err != nil {
-				statusCmd := m.setError("Error saving", err)
-				return m, statusCmd
+				return m, m.setError("Error saving PAT", err)
 			}
-			statusCmd := m.setStatus(fmt.Sprintf("PAT %q deleted", name))
-			return m, statusCmd
+			return m, m.setStatus(pat.DeletedMessage(name))
 		}
 
 	case "esc", "q":
@@ -852,6 +850,31 @@ func (m Model) handlePATManagerMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.revealedPATIndex = -1
 	}
 	return m, nil
+}
+
+// promptPATToken asks for the token of pendingPATName, a new PAT or one being edited.
+func (m *Model) promptPATToken() tea.Cmd {
+	m.inputAction = inputActionPATToken
+	m.textInput.Reset()
+	m.textInput.Placeholder = "PAT token..."
+	m.textInput.EchoMode = textinput.EchoPassword
+	m.textInput.Focus()
+	return textinput.Blink
+}
+
+func (m Model) savePATToken(token string) (tea.Model, tea.Cmd) {
+	_, exists := m.patStore.Token(m.pendingPATName)
+	m.patStore.Upsert(pat.Entry{Name: m.pendingPATName, Token: token})
+	m.setView(ViewPATManager)
+	m.textInput.Reset()
+	m.textInput.EchoMode = textinput.EchoNormal
+	if err := m.patStore.Save(); err != nil {
+		return m, m.setError("Error saving PAT", err)
+	}
+	if exists {
+		return m, m.setStatus(pat.UpdatedMessage(m.pendingPATName))
+	}
+	return m, m.setStatus(pat.AddedMessage(m.pendingPATName))
 }
 
 func (m Model) filterTasks(tasks []*task.Task) []*task.Task {
@@ -2554,43 +2577,31 @@ func (m Model) renderPATManager() string {
 	pats := m.patStore.PATs
 
 	var rows []string
-	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render("  PAT Manager  "))
-	rows = append(rows, MutedStyle.Render(
-		"  j/k: navigate  a: add  x: delete  space: reveal  esc: close",
-	))
+	rows = append(rows, lipgloss.NewStyle().Bold(true).Foreground(ColorInfo).Render("  "+pat.ManagerTitle+"  "))
+	rows = append(rows, MutedStyle.Render("  "+joinShortcuts(shortcutsForView(ViewPATManager))))
 	rows = append(rows, "")
 
 	if len(pats) == 0 {
-		rows = append(rows, MutedStyle.Italic(true).Render("  No PATs stored yet. Press 'a' to add one."))
+		rows = append(rows, MutedStyle.Italic(true).Render("  "+pat.EmptyMessage))
 	}
 
-	for i, p := range pats {
+	for i, entry := range pats {
+		row := pat.NewRow(entry, false, false, i == m.revealedPATIndex)
 		cursor := "  "
-		if i == m.patSelectorIndex {
-			cursor = "▶ "
-		}
-
 		nameStyle := lipgloss.NewStyle()
 		if i == m.patSelectorIndex {
+			cursor = "▶ "
 			nameStyle = SelectedRowStyle
 		}
-
-		var tokenDisplay string
+		tokenStyle := MutedStyle
 		if i == m.revealedPATIndex {
-			tokenDisplay = WarningStyle.Render(p.Token)
-		} else {
-			masked := maskToken(p.Token)
-			tokenDisplay = MutedStyle.Render(masked)
+			tokenStyle = WarningStyle
 		}
-
-		row := cursor + nameStyle.Render(fmt.Sprintf("%-20s", p.Name)) + "  " + tokenDisplay
-		rows = append(rows, row)
+		rows = append(rows, cursor+row.Marker+" "+nameStyle.Render(row.Name)+"  "+MutedStyle.Render(row.Detail)+"  "+tokenStyle.Render(row.Token))
 	}
 
 	rows = append(rows, "")
-	rows = append(rows, MutedStyle.Render(
-		fmt.Sprintf("  Stored in %s (0600)", pat.DefaultStorePath()),
-	))
+	rows = append(rows, MutedStyle.Render("  "+pat.StoredInMessage(m.patStore.Path())))
 
 	if m.message != "" {
 		rows = append(rows, SuccessStyle.Render("  "+m.message))
@@ -2598,13 +2609,6 @@ func (m Model) renderPATManager() string {
 
 	content := lipgloss.JoinVertical(lipgloss.Left, rows...)
 	return DialogStyle.Width(70).Render(content)
-}
-
-func maskToken(token string) string {
-	if len(token) <= 8 {
-		return strings.Repeat("•", len(token))
-	}
-	return token[:4] + strings.Repeat("•", 12) + token[len(token)-4:]
 }
 
 // bestMatchIndex returns the index of the first case-insensitive match for hint

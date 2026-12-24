@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/pat"
 )
 
 // EnvConfigDir overrides the directory, like LGTMFASTER_CONFIG_DIR and POSTOFFICE_CONFIG_DIR.
@@ -20,7 +21,7 @@ const (
 
 const (
 	ConfigFile         = "config.yaml"
-	PATsFile           = "pats.yaml"
+	PATsFile           = pat.FileName
 	CommentReadsFile   = "comment-reads.yaml"
 	MentionUsersFile   = "mention-users.yaml"
 	CheckboxDraftsFile = "checkbox-drafts.yaml"

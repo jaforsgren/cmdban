@@ -54,14 +54,15 @@ Press `a` to add an entry:
 
 PATs are stored in `~/.cmdban/pats.yaml` with `0600` permissions. They are never written to the main config file.
 
-PAT manager keys:
+PAT manager keys (the same as LGTMFaster's PAT manager):
 
 | Key | Action |
 |-----|--------|
 | `j` / `k` | Navigate |
 | `a` | Add PAT |
+| `e` | Replace the selected PAT's token |
 | `x` | Delete selected PAT |
-| `space` | Reveal / hide token |
+| `v` | Reveal / hide token |
 | `q` / `Esc` | Close |
 
 You can store multiple PATs for different organisations.
