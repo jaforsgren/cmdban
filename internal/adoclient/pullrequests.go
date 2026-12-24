@@ -185,3 +185,20 @@ func (c *Client) SetReviewerVote(ctx context.Context, project, repositoryID stri
 	reviewerURL := fmt.Sprintf("%s/reviewers/%s?api-version=%s", c.pullRequestURL(project, repositoryID, pullRequestID), url.PathEscape(reviewerID), APIVersion)
 	return c.Put(ctx, reviewerURL, reviewerVote{Vote: vote}, nil)
 }
+
+// NewPullRequest is what CreatePullRequest opens; the ref names are full refs such as
+// refs/heads/main.
+type NewPullRequest struct {
+	SourceRefName string `json:"sourceRefName"`
+	TargetRefName string `json:"targetRefName"`
+	Title         string `json:"title"`
+	Description   string `json:"description"`
+	IsDraft       bool   `json:"isDraft"`
+}
+
+func (c *Client) CreatePullRequest(ctx context.Context, project, repositoryID string, pr NewPullRequest) (PullRequest, error) {
+	createURL := fmt.Sprintf("%s/_apis/git/repositories/%s/pullrequests?api-version=%s", c.ProjectURL(project), url.PathEscape(repositoryID), APIVersion)
+	var created PullRequest
+	err := c.Post(ctx, createURL, pr, &created)
+	return created, err
+}

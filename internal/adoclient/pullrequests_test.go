@@ -126,3 +126,19 @@ func TestSetReviewerVotePutsTheVote(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCreatePullRequestPostsTheNewPullRequest(t *testing.T) {
+	want := NewPullRequest{SourceRefName: "refs/heads/feature", TargetRefName: "refs/heads/main", Title: "T", Description: "D", IsDraft: true}
+	c := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		var got NewPullRequest
+		json.NewDecoder(r.Body).Decode(&got)
+		if r.Method != http.MethodPost || r.URL.Path != "/org/proj/_apis/git/repositories/repo/pullrequests" || got != want {
+			t.Errorf("request = %s %s %+v", r.Method, r.URL.Path, got)
+		}
+		fmt.Fprint(w, `{"pullRequestId":12,"isDraft":true}`)
+	})
+	created, err := c.CreatePullRequest(context.Background(), "proj", "repo", want)
+	if err != nil || created.PullRequestID != 12 || !created.IsDraft {
+		t.Fatalf("created = %+v, err = %v", created, err)
+	}
+}
