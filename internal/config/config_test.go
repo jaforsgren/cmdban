@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"github.com/jaforsgren/cmdban/internal/appdir"
 	"os"
 	"path/filepath"
@@ -874,17 +873,6 @@ func TestLoadExistingConfigWithoutCardColorsUsesDefaults(t *testing.T) {
 	}
 }
 
-func TestSelectableCardColorsCapsAtMax(t *testing.T) {
-	cfg := &Config{}
-	for i := range MaxCardColors + 2 {
-		cfg.CardColors = append(cfg.CardColors, CardColor{Name: fmt.Sprintf("c%d", i), Color: "#000000"})
-	}
-
-	if got := len(cfg.SelectableCardColors()); got != MaxCardColors {
-		t.Errorf("SelectableCardColors() len = %d, want %d", got, MaxCardColors)
-	}
-}
-
 func TestCardColorByName(t *testing.T) {
 	cfg := &Config{CardColors: DefaultCardColors}
 
@@ -1016,5 +1004,54 @@ func TestSaveSessionRoundTripsTheSelectionPerBoard(t *testing.T) {
 	got, err := LoadSession()
 	if err != nil || got.View != "board" || got.Selection("work") != "ado-42" {
 		t.Fatalf("got %+v (%v), want %+v", got, err, want)
+	}
+}
+
+const legacyCardColorsConfig = "current_board: b\nboards:\n  - name: b\n    directory: /tasks\ncard_colors:\n  - name: pink\n    color: \"#ff00ff\"\n"
+
+func TestLoadMovesCardColorsToColorsThroughASymlink(t *testing.T) {
+	path := configPathIn(t, t.TempDir())
+	target := filepath.Join(t.TempDir(), "dotfiles-config.yaml")
+	if err := os.WriteFile(target, []byte(legacyCardColorsConfig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.CardColors) != 1 || cfg.CardColors[0].Name != "pink" {
+		t.Fatalf("CardColors = %v, want the legacy pink preset", cfg.CardColors)
+	}
+
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("config is no longer a symlink (%v, %v)", info, err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := string(data)
+	if strings.Contains(saved, "card_colors") || !strings.Contains(saved, "colors:\n    - name: pink") {
+		t.Fatalf("saved config did not move card_colors to colors:\n%s", saved)
+	}
+}
+
+func TestLoadKeepsColorsOverLegacyCardColors(t *testing.T) {
+	path := configPathIn(t, t.TempDir())
+	content := legacyCardColorsConfig + "colors:\n  - name: teal\n    color: \"#008080\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.CardColors) != 1 || cfg.CardColors[0].Name != "teal" {
+		t.Fatalf("CardColors = %v, want colors to win over card_colors", cfg.CardColors)
 	}
 }

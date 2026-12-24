@@ -1,10 +1,14 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jaforsgren/cmdban/internal/appdir"
+	"github.com/jaforsgren/cmdban/internal/applog"
 	"github.com/jaforsgren/cmdban/internal/commentread"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -14,7 +18,7 @@ import (
 func unreadTestModel(t *testing.T) Model {
 	t.Helper()
 	m := adoTestModel(t, adoTestConfig())
-	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
+	m.commentReads = commentread.New(filepath.Join(t.TempDir(), appdir.SeenFile))
 	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, tasks: allTasks(m)})
 	m = got.(Model)
 	m.findTaskByADOItemID(2).ADOCommentCount++
@@ -88,7 +92,7 @@ func TestUnreadCommentsInHiddenColumnsAreNotCounted(t *testing.T) {
 	cfg.Boards[1].Columns[1].Hidden = true
 	m := newTestModel(t, withConfig(cfg))
 	m.width, m.height = testWidth, testHeight
-	m.commentReads = commentread.New(t.TempDir() + "/reads.yaml")
+	m.commentReads = commentread.New(filepath.Join(t.TempDir(), appdir.SeenFile))
 	hidden := &task.Task{ID: "2", Title: "Hidden story", Status: "review", ADOWorkItemType: "User Story", ADOItemID: 2}
 	got, _ := m.Update(tasksLoadedMsg{board: m.config.CurrentBoard, tasks: []*task.Task{hidden}})
 	m = got.(Model)
@@ -99,5 +103,28 @@ func TestUnreadCommentsInHiddenColumnsAreNotCounted(t *testing.T) {
 	}
 	if got := shownTitles(pressKey(t, m, "8")); len(got) != 0 {
 		t.Fatalf("key 8 shown = %v, want nothing from hidden columns", got)
+	}
+}
+
+func TestLoadCommentReadsMovesCommentReadsYAMLIntoSeenAndLogsIt(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(appdir.EnvConfigDir, dir)
+	if err := os.WriteFile(appdir.Path(appdir.CommentReadsFile), []byte("seen:\n  org/1: 3\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	logs := applog.NewBuffer()
+
+	store, err := loadCommentReads(logs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.HasUnread("org", 1, 4) {
+		t.Error("the legacy count was not loaded")
+	}
+	if _, err := os.Stat(appdir.Path(appdir.SeenFile)); err != nil {
+		t.Errorf("seen.json not written: %v", err)
+	}
+	if !slices.ContainsFunc(logs.GetLogs(), func(entry applog.LogEntry) bool { return strings.Contains(entry.Message, appdir.CommentReadsFile) }) {
+		t.Error("the move was not logged")
 	}
 }

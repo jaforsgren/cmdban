@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jaforsgren/cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const separatorTestWidth = 30
@@ -49,7 +50,7 @@ func TestSeparatorRendersPlainRuleOrLabelledRule(t *testing.T) {
 		t.Errorf("untitled separator = %q, want a full rule", plain)
 	}
 	labelled := m.renderTask(&task.Task{Separator: true, Title: "later"}, false, separatorTestWidth, "")
-	if !strings.Contains(labelled, " later ") || strings.Contains(labelled, cardColorGlyph) {
+	if !strings.Contains(labelled, " later ") || strings.Contains(labelled, kit.ColorChordGlyph) {
 		t.Errorf("titled separator = %q, want the label and no card glyph", labelled)
 	}
 	card := m.renderTask(&task.Task{Title: "card"}, false, separatorTestWidth, "")

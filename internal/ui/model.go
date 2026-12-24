@@ -217,7 +217,7 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 		patStore = &pat.Store{}
 	}
 
-	commentReads, err := loadCommentReads()
+	commentReads, err := loadCommentReads(logs)
 	if err != nil {
 		logs.LogError("Error loading comment read state", "", err)
 	}

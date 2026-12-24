@@ -28,7 +28,7 @@ auto_refresh_enabled: false
 auto_refresh_seconds: 30
 ignore_files:
   - CLAUDE.md
-card_colors:
+colors:
   - name: blue
     color: "#6c9bd2"
   - name: red
@@ -53,7 +53,7 @@ card_colors:
 | `auto_refresh_enabled` | Start with auto-refresh on; `R` toggles it and saves the choice |
 | `auto_refresh_seconds` | Re-sync interval while auto-refresh (`R`) is on |
 | `ignore_files` | Markdown files in a board directory that aren't tasks |
-| `card_colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
+| `colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
 
 Older versions used `live_reload_seconds`; it is renamed in the file the first time cmdban loads it.
 
@@ -89,12 +89,12 @@ wikis:
 | File | Contents |
 |---|---|
 | `~/.cmdban/pats.yaml` | Personal access tokens, managed with `:pats` |
-| `~/.cmdban/comment-reads.yaml` | Which Azure DevOps comments you have seen |
+| `~/.cmdban/seen.json` | Which Azure DevOps comments you have seen (the same format LGTMFaster keeps its last-opened times in) |
 | `~/.cmdban/mention-users.yaml` | Each Azure DevOps organization's users, for `@` mentions in comments (refetched after a day) |
 | `~/.cmdban/checkbox-drafts.yaml` | Checkbox toggles on work items not yet saved to Azure DevOps |
 | `~/.cmdban/session.json` | The view, selected card per board and top bar state (see [Session](#session)) |
 
-All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On start cmdban moves the files older versions kept in `$HOME` (`~/.cmdban.yaml`, `~/.cmdban-pats.yaml`, `~/.cmdban-comment-reads.yaml`, `~/.cmdban-mention-users.yaml`, `~/.cmdban-checkbox-drafts.yaml`) into it, once, and logs each move (`:logs`). A file is skipped when its new name already exists. Symlinked files (for example into a dotfiles repository) are moved as links, still pointing at the same target, and saving through them updates the target and keeps the link. `~/.cmdban` itself may be a symlink to a directory.
+All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On start cmdban moves the files older versions kept in `$HOME` (`~/.cmdban.yaml`, `~/.cmdban-pats.yaml`, `~/.cmdban-comment-reads.yaml`, `~/.cmdban-mention-users.yaml`, `~/.cmdban-checkbox-drafts.yaml`) into it, once, and logs each move (`:logs`). A file is skipped when its new name already exists. Symlinked files (for example into a dotfiles repository) are moved as links, still pointing at the same target, and saving through them updates the target and keeps the link. `~/.cmdban` itself may be a symlink to a directory. A `comment-reads.yaml` from older versions is then moved into `seen.json` and removed (only the link, if it is one), also once and logged.
 
 ## Environment
 

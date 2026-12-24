@@ -130,7 +130,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 		{ShortHelp: checkboxUndoChord, Description: "discard checkboxes", AvailableIn: registryViewStates, Available: hasADOCard},
 		{Keys: []string{keyTag}, ShortHelp: keyTag, Description: "tag", AvailableIn: selectionViews, Handler: handleTagKey},
 		{Keys: []string{keyMark}, ShortHelp: keyMark, Description: "mark", AvailableIn: selectionViews, Handler: handleMarkKey, Available: isMarkdownBoard},
-		{Keys: []string{cardColorPrefixKey}, ShortHelp: cardColorChord, Description: "color card", AvailableIn: selectionViews, Handler: Model.startCardColorChord, Available: isMarkdownBoard},
+		{Keys: []string{keyColorPrefix}, ShortHelp: cardColorChord, Description: "color card", AvailableIn: selectionViews, Handler: Model.startCardColorChord, Available: isMarkdownBoard},
 		{Keys: []string{newSeparatorKey}, ShortHelp: newSeparatorKey, Description: "new separator", AvailableIn: selectionViews, Handler: Model.createSeparator, Available: isMarkdownBoard},
 		{Keys: []string{keyOrderUp, keyOrderUpAlt}, ShortHelp: keyOrderUp + "/" + keyOrderDown, Description: "move task up / down", AvailableIn: registryViewStates, Handler: reorderHandler(-1), Available: isMarkdownBoard},
 		{Keys: []string{keyOrderDown, keyOrderDownAlt}, ShortHelp: keyOrderUp + "/" + keyOrderDown, Description: "move task up / down", AvailableIn: registryViewStates, Handler: reorderHandler(1), Available: isMarkdownBoard},

@@ -61,7 +61,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `t` | Add tag — lists the board's tags matching what you type (all of them before you type); `↑`/`↓` or `ctrl+n`/`ctrl+p` pick, `tab` completes, `enter` adds |
 | `m` | Mark task |
 | `-` | New separator in the lane (markdown boards): a plain divider line that lands at the bottom like a new task; move it with `ctrl+k`/`ctrl+j`. Give it a title with `e` to label the line, or clear the title to make it plain again. Separators aren't counted as tasks |
-| `C` then `1`–`6` / `0` | Colour the card's ◆ with that `card_colors` preset / clear it (markdown boards); the status line lists the presets after `C` |
+| `C` then `1`–`6` / `0` | Colour the card's ◆ with that `colors` preset / clear it (markdown boards); the status line lists the presets after `C` |
 | `x` | Delete task (asks `y`/`n`) |
 | `x` then `1`–`9` | Toggle that checkbox on the card; the task view shows each checkbox's number |
 | `u` / `ctrl+r` | Undo / redo moves, edits, tags, marks, colours, reordering, archiving, creating, and moves to another board. History lasts for the session, per board, and undo refuses to overwrite a card changed since |
@@ -106,7 +106,7 @@ Checkbox toggles on a work item stay local until saved, shown by a `*` after the
 
 In Neovim, typing `@` in a comment lists everyone in the board's Azure DevOps organization, narrowing as you type on account name or display name; `tab` / `shift+tab` move through the list and `enter` inserts `@<jane@contoso.com>`. cmdban turns each one into an Azure DevOps mention when posting, so the person is notified, and shows mentions by name when reading comments. Other editors can type `@<account name>` by hand. The list is fetched once a day and cached in `~/.cmdban/mention-users.yaml`. Fetching it needs the PAT scope **Member Entitlement Management (Read)**; without it the list falls back to the board team's direct members and everyone who edited or commented on the work item (fetched each time, not cached), and the log says why. If neither can be fetched the editor opens without completion.
 
-Cards with comments added since you last opened them show 💬 before the title. Opening the comments view or pane marks them read; the read state lives in `~/.cmdban/comment-reads.yaml`, and a work item's existing comments count as read the first time it syncs.
+Cards with comments added since you last opened them show 💬 before the title. Opening the comments view or pane marks them read; the read state lives in `~/.cmdban/seen.json`, and a work item's existing comments count as read the first time it syncs.
 
 ## Visual select
 

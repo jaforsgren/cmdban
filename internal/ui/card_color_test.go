@@ -10,6 +10,7 @@ import (
 
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 func newCardColorTestModel(t *testing.T) (Model, *task.Task) {
@@ -32,7 +33,7 @@ func newCardColorTestModel(t *testing.T) (Model, *task.Task) {
 func TestCardColorChordColorsAndSavesCard(t *testing.T) {
 	m, created := newCardColorTestModel(t)
 
-	m = pressKey(t, m, cardColorPrefixKey)
+	m = pressKey(t, m, keyColorPrefix)
 	if !m.cardColorPressed || !strings.Contains(m.message, "red") {
 		t.Fatalf("chord not started: pressed=%v message=%q", m.cardColorPressed, m.message)
 	}
@@ -54,8 +55,8 @@ func TestCardColorChordClearKeyRemovesColor(t *testing.T) {
 	m, created := newCardColorTestModel(t)
 	created.Color = config.DefaultCardColors[0].Name
 
-	m = pressKey(t, m, cardColorPrefixKey)
-	pressHistoryKey(t, m, keyMsgFor(cardColorClearKey))
+	m = pressKey(t, m, keyColorPrefix)
+	pressHistoryKey(t, m, keyMsgFor(kit.ColorChordClearKey))
 
 	parsed, err := task.ParseMarkdownFile(created.FilePath)
 	if err != nil {
@@ -69,7 +70,7 @@ func TestCardColorChordClearKeyRemovesColor(t *testing.T) {
 func TestCardColorChordIgnoresKeyBeyondPresets(t *testing.T) {
 	m, created := newCardColorTestModel(t)
 
-	m = pressKey(t, m, cardColorPrefixKey)
+	m = pressKey(t, m, keyColorPrefix)
 	m = pressKey(t, m, "9")
 
 	if created.Color != "" || m.cardColorPressed {
@@ -78,7 +79,7 @@ func TestCardColorChordIgnoresKeyBeyondPresets(t *testing.T) {
 }
 
 func TestCardColorOnADOBoardShowsMessage(t *testing.T) {
-	m := pressKey(t, adoTestModel(t, adoTestConfig()), cardColorPrefixKey)
+	m := pressKey(t, adoTestModel(t, adoTestConfig()), keyColorPrefix)
 
 	if m.cardColorPressed || !strings.Contains(m.message, "not supported") {
 		t.Errorf("pressed = %v, message = %q", m.cardColorPressed, m.message)
@@ -89,7 +90,7 @@ func TestMarkdownCardShowsColoredDiamond(t *testing.T) {
 	m, created := newCardColorTestModel(t)
 
 	plain, ok := m.cardGlyph(created)
-	if !ok || plain.symbol != cardColorGlyph || plain.color != ColorMuted {
+	if !ok || plain.symbol != kit.ColorChordGlyph || plain.color != ColorMuted {
 		t.Fatalf("uncolored glyph = %+v, %v", plain, ok)
 	}
 
@@ -98,7 +99,7 @@ func TestMarkdownCardShowsColoredDiamond(t *testing.T) {
 	if colored.color != lipgloss.Color(config.DefaultCardColors[0].Color) {
 		t.Errorf("colored glyph color = %v, want %v", colored.color, config.DefaultCardColors[0].Color)
 	}
-	if !strings.Contains(m.renderTask(created, false, 40, ""), cardColorGlyph) {
+	if !strings.Contains(m.renderTask(created, false, 40, ""), kit.ColorChordGlyph) {
 		t.Error("rendered card is missing the diamond")
 	}
 }
@@ -123,18 +124,15 @@ func TestCardColorPromptDrawsTextWhiteAndDiamondsInPresetColors(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(previousProfile) })
 	m, _ := newCardColorTestModel(t)
 
-	prompt := m.cardColorPrompt()
+	m = pressKey(t, m, keyColorPrefix)
 
-	if !strings.HasPrefix(prompt, cardColorPromptTextStyle.Render("Color: ")) {
-		t.Errorf("prompt text is not in the prompt text colour: %q", prompt)
+	textStyle := lipgloss.NewStyle().Foreground(ColorText)
+	if !strings.HasPrefix(m.message, textStyle.Render("Color: ")) {
+		t.Errorf("prompt text is not in the text colour: %q", m.message)
 	}
-	if !strings.Contains(prompt, cardColorPromptTextStyle.Render(cardColorClearKey+" clear")) {
-		t.Errorf("clear hint is not in the prompt text colour: %q", prompt)
-	}
-
-	for _, cardColor := range m.config.SelectableCardColors() {
-		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
-		if !strings.Contains(prompt, glyph) {
+	for _, cardColor := range m.config.CardColors {
+		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(kit.ColorChordGlyph)
+		if !strings.Contains(m.message, glyph) {
 			t.Errorf("prompt has no %s diamond in %s", cardColor.Name, cardColor.Color)
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/seen"
 )
 
 // EnvConfigDir overrides the directory, like LGTMFASTER_CONFIG_DIR and POSTOFFICE_CONFIG_DIR.
@@ -21,7 +22,8 @@ const (
 const (
 	ConfigFile         = "config.yaml"
 	PATsFile           = "pats.yaml"
-	CommentReadsFile   = "comment-reads.yaml"
+	SeenFile           = seen.FileName
+	CommentReadsFile   = "comment-reads.yaml" // only read to move its counts into SeenFile
 	MentionUsersFile   = "mention-users.yaml"
 	CheckboxDraftsFile = "checkbox-drafts.yaml"
 )

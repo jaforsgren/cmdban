@@ -1,17 +1,28 @@
 package ui
 
 import (
+	"github.com/jaforsgren/cmdban/internal/applog"
 	"github.com/jaforsgren/cmdban/internal/commentread"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
 
 const unreadCommentsMarker = "💬 "
 
-func loadCommentReads() (*commentread.Store, error) {
+// loadCommentReads loads the comment reads from seen.json, first moving the
+// ones comment-reads.yaml kept into it.
+func loadCommentReads(logs *applog.Buffer) (*commentread.Store, error) {
 	path := commentread.DefaultStorePath()
 	store, err := commentread.Load(path)
 	if err != nil {
 		return commentread.New(path), err
+	}
+	legacyPath := commentread.DefaultLegacyPath()
+	moved, err := store.MigrateLegacy(legacyPath)
+	if err != nil {
+		return store, err
+	}
+	if moved {
+		logs.Log("Moved the comment reads in %s to %s", legacyPath, path)
 	}
 	return store, nil
 }

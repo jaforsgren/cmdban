@@ -410,14 +410,14 @@ func shortcutsForView(view ViewState) []shortcut {
 		return []shortcut{
 			{taskNavigationKeys, "select page"}, {"l", "expand / step in"}, {"h", "collapse / step out"},
 			{"z", "expand / fold"}, {"Z", "expand / fold all beneath"}, {"enter", "read page"}, {"tab", "preview"},
-			{"space space", "find pages"}, {"space s g", "grep pages"}, {"f", "toggle favorite page"}, {"F", "favorite pages"},
+			{"space space", "find pages"}, {"space s g", "grep pages"}, {keyFavorite, "toggle favorite page"}, {keyFavoritesOnly, "favorite pages"},
 			{keyHalfPageUp + "/" + keyHalfPageDown, "scroll preview"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"}, {keyOpenBrowser, "open page in browser"},
 			{"r", "refresh"}, {"R", "watch (auto refresh)"}, {"a", "add wiki"}, {"x", "remove wiki"}, {closeKey, "back to board"},
 		}
 	case ViewWikiPage:
 		return []shortcut{
 			{closeKey, "back to wikis"}, {taskNavigationKeys, "scroll"}, {topBottomKeys, "top"}, {keyOpenEditor, "edit in nvim"}, {keyOpenReadOnly, "page as markdown"},
-			{keyOpenBrowser, "open page in browser"}, {"f", "toggle favorite page"}, {"F", "favorite pages"}, {"r", "refresh"}, {"R", "watch (auto refresh)"},
+			{keyOpenBrowser, "open page in browser"}, {keyFavorite, "toggle favorite page"}, {keyFavoritesOnly, "favorite pages"}, {"r", "refresh"}, {"R", "watch (auto refresh)"},
 		}
 	case ViewWikiPicker:
 		return []shortcut{

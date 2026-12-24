@@ -1,31 +1,18 @@
 package ui
 
 import (
-	"fmt"
-	"strconv"
-	"strings"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 // The card colour chord: C, then a digit picks that preset from the config's
-// card_colors and 0 clears it. Only markdown boards store a colour; ADO
-// cards show their work item type in the same place.
-const (
-	cardColorPrefixKey = "C"
-	cardColorClearKey  = "0"
-	cardColorGlyph     = "◆"
-
-	firstCardColorNumber = 1
-)
-
-var cardColorPromptTextStyle = lipgloss.NewStyle().Foreground(ColorText)
-
-var cardColorChord = fmt.Sprintf("%s %s-%d", cardColorPrefixKey, cardColorClearKey, config.MaxCardColors)
+// colors and 0 clears it. Only markdown boards store a colour; ADO cards show
+// their work item type in the same place.
+var cardColorChord = kit.ColorChordShortHelp(keyColorPrefix)
 
 // cardGlyph picks the marker shown in front of a card: the work item type on
 // ADO cards, the card colour diamond on markdown boards.
@@ -36,7 +23,7 @@ func (m Model) cardGlyph(t *task.Task) (typeGlyph, bool) {
 	if m.config.IsADOBoard() {
 		return typeGlyph{}, false
 	}
-	return typeGlyph{cardColorGlyph, m.cardColor(t.Color)}, true
+	return typeGlyph{kit.ColorChordGlyph, m.cardColor(t.Color)}, true
 }
 
 // cardColor falls back to the subtle colour for uncoloured cards and for
@@ -58,23 +45,16 @@ func (m Model) startCardColorChord() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.cardColorPressed = true
-	statusCmd := m.setStatus(m.cardColorPrompt())
+	statusCmd := m.setStatus(kit.ColorChordPrompt(cardColorPresets(m.config.CardColors), ColorText))
 	return m, statusCmd
 }
 
-// cardColorPrompt lists each preset with its key so the chord's second key
-// doesn't have to be memorised, each diamond drawn in its preset's colour.
-// Every text fragment is styled on its own because each diamond's colour
-// reset would otherwise drop the text after it back to the status line's
-// message colour.
-func (m Model) cardColorPrompt() string {
-	parts := []string{cardColorPromptTextStyle.Render(cardColorClearKey + " clear")}
-	for i, cardColor := range m.config.SelectableCardColors() {
-		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(cardColor.Color)).Render(cardColorGlyph)
-		parts = append(parts, cardColorPromptTextStyle.Render(fmt.Sprintf("%d ", firstCardColorNumber+i))+
-			glyph+cardColorPromptTextStyle.Render(" "+cardColor.Name))
+func cardColorPresets(cardColors []config.CardColor) []kit.ColorPreset {
+	presets := make([]kit.ColorPreset, len(cardColors))
+	for i, cardColor := range cardColors {
+		presets[i] = kit.ColorPreset(cardColor)
 	}
-	return cardColorPromptTextStyle.Render("Color: ") + strings.Join(parts, cardColorPromptTextStyle.Render("  "))
+	return presets
 }
 
 // handleCardColorChord completes a C chord. It reports false for keys that
@@ -82,16 +62,11 @@ func (m Model) cardColorPrompt() string {
 func (m Model) handleCardColorChord(keyName string) (tea.Model, tea.Cmd, bool) {
 	m.cardColorPressed = false
 	m.message = ""
-	if keyName == cardColorClearKey {
-		updated, cmd := m.setCardColor("")
-		return updated, cmd, true
-	}
-	presets := m.config.SelectableCardColors()
-	number, err := strconv.Atoi(keyName)
-	if err != nil || number < firstCardColorNumber || number > len(presets) {
+	name, picked := kit.ParseColorChord(keyName, cardColorPresets(m.config.CardColors))
+	if !picked {
 		return m, nil, false
 	}
-	updated, cmd := m.setCardColor(presets[number-firstCardColorNumber].Name)
+	updated, cmd := m.setCardColor(name)
 	return updated, cmd, true
 }
 

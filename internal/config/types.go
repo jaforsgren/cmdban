@@ -201,8 +201,8 @@ type Config struct {
 	IgnoreFiles  []string `yaml:"ignore_files,omitempty"`
 	RecentBoards []string `yaml:"recent_boards,omitempty"`
 	// CardColors are picked by position with the card colour chord, so only
-	// the first MaxCardColors are reachable.
-	CardColors []CardColor `yaml:"card_colors,omitempty"`
+	// the first kit.MaxColorPresets are reachable.
+	CardColors []CardColor `yaml:"colors,omitempty"`
 	// AutoRefreshEnabled keeps auto-refresh (R) on across restarts.
 	AutoRefreshEnabled bool `yaml:"auto_refresh_enabled,omitempty"`
 	// AutoRefreshSeconds is how often auto-refresh re-syncs; 0 means the
@@ -221,16 +221,6 @@ func (c *Config) AutoRefreshInterval() time.Duration {
 }
 
 const MaxRecentBoards = 4
-
-// MaxCardColors is how many presets the card colour chord's digit keys
-// reach.
-const MaxCardColors = 6
-
-// SelectableCardColors returns the presets the card colour chord can pick,
-// in key order.
-func (c *Config) SelectableCardColors() []CardColor {
-	return c.CardColors[:min(len(c.CardColors), MaxCardColors)]
-}
 
 // CardColorByName finds the preset a card refers to; a card can name one
 // that has since been removed from the config.
