@@ -103,6 +103,7 @@ type Model struct {
 	tagAutocomplete    tagAutocomplete
 	searchFilter       string
 	typeFilter         typeFilter
+	favoritesOnly      bool
 	boardSelectorIndex int
 	moveBoardIndex     int
 	pendingBoardName   string
@@ -859,7 +860,7 @@ func (m Model) filterTasks(tasks []*task.Task) []*task.Task {
 	matchesType := m.typeFilterMatcher()
 	var filtered []*task.Task
 	for _, t := range tasks {
-		if !matchesType(t) {
+		if !matchesType(t) || (m.favoritesOnly && !t.Marked) {
 			continue
 		}
 		if strings.Contains(strings.ToLower(t.Title), filter) {
@@ -1542,6 +1543,18 @@ func (m Model) saveLaneOrder(lane task.Status) tea.Cmd {
 		}
 		return taskOrderSavedMsg{}
 	}
+}
+
+// toggleFavoritesOnly shows only the favorite cards, or every card again.
+func (m Model) toggleFavoritesOnly() (tea.Model, tea.Cmd) {
+	m.favoritesOnly = !m.favoritesOnly
+	m.clampSelection()
+	status := "Showing all cards"
+	if m.favoritesOnly {
+		status = "Showing favorite cards only"
+	}
+	statusCmd := m.setStatus(status)
+	return m, statusCmd
 }
 
 func (m Model) toggleMark() (tea.Model, tea.Cmd) {
@@ -2432,6 +2445,7 @@ func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.lastSyncTime = time.Time{}
 	m.minimizedLanes = make(map[task.Status]bool)
 	m.typeFilter = typeFilter{}
+	m.favoritesOnly = false
 	status := "Switched to board: " + name
 	if m.config.IsADOBoard() {
 		status += " — syncing..."

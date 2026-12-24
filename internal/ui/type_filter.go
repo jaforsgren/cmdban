@@ -148,7 +148,7 @@ func (m Model) hasDefaultViewTypes() bool {
 // hasActiveFilter reports a filter the user applied, which esc clears; the
 // default type view doesn't count.
 func (m Model) hasActiveFilter() bool {
-	return m.searchFilter != "" || m.typeFilter.kind != typeFilterDefault
+	return m.searchFilter != "" || m.typeFilter.kind != typeFilterDefault || m.favoritesOnly
 }
 
 // toggleUnassigned adds or removes the team's unassigned work items on an
