@@ -11,10 +11,6 @@ import (
 	"github.com/jaforsgren/cmdban/internal/task"
 )
 
-const (
-	storeFilePerms = 0600
-)
-
 func DefaultStorePath() string {
 	return appdir.Path(appdir.CheckboxDraftsFile)
 }
@@ -47,7 +43,7 @@ func (s *Store) Save() error {
 	if err != nil {
 		return fmt.Errorf("encoding checkbox drafts: %w", err)
 	}
-	return appdir.WriteFile(s.filePath, data, storeFilePerms)
+	return appdir.WritePrivateFile(s.filePath, data)
 }
 
 func (s *Store) Changes(org string, workItemID int) []task.CheckboxChange {

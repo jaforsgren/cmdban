@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	storeFilePerms = 0600
 	// TTL is how long an organization's users are trusted before being
 	// fetched again, so people joining it show up within a day.
 	TTL = 24 * time.Hour
@@ -50,7 +49,7 @@ func (s *Store) Save() error {
 	if err != nil {
 		return fmt.Errorf("encoding mention users: %w", err)
 	}
-	return appdir.WriteFile(s.filePath, data, storeFilePerms)
+	return appdir.WritePrivateFile(s.filePath, data)
 }
 
 // Fresh returns the organization's cached users unless they are older than

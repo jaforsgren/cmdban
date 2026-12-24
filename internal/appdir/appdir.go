@@ -47,8 +47,20 @@ func Path(name string) string {
 // WriteFile atomically replaces path with data, creating Dir on first use. Writing through a
 // symlink updates the file it points to and keeps the link.
 func WriteFile(path string, data []byte, perm os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), DirPerms); err != nil {
+	if err := ensureParentDir(path); err != nil {
 		return err
 	}
 	return fsutil.WriteFileAtomic(path, data, perm)
+}
+
+// WritePrivateFile is WriteFile for secret-bearing and state files, which always end up owner-only.
+func WritePrivateFile(path string, data []byte) error {
+	if err := ensureParentDir(path); err != nil {
+		return err
+	}
+	return fsutil.WriteFilePrivate(path, data)
+}
+
+func ensureParentDir(path string) error {
+	return os.MkdirAll(filepath.Dir(path), DirPerms)
 }
