@@ -1,6 +1,9 @@
+// Shared file: keep in sync with cmdban/internal/fsutil/atomic_test.go.
+
 package fsutil
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -94,5 +97,118 @@ func TestWriteFileAtomicMissingDirectory(t *testing.T) {
 
 	if err := WriteFileAtomic(path, []byte("x"), 0644); err == nil {
 		t.Error("expected an error when the directory does not exist")
+	}
+}
+
+func TestWriteFileAtomicCreatesTheTargetOfADanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "dotfiles", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "config.yaml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	if err := WriteFileAtomic(link, []byte("new"), 0644); err != nil {
+		t.Fatalf("WriteFileAtomic failed: %v", err)
+	}
+
+	assertSymlink(t, link)
+	content, _ := os.ReadFile(target)
+	if string(content) != "new" {
+		t.Errorf("expected target to contain %q, got %q", "new", content)
+	}
+}
+
+func TestWriteFileAtomicFollowsARelativeSymlink(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "dotfiles"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "dotfiles", "config.yaml")
+	if err := os.WriteFile(target, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "config.yaml")
+	if err := os.Symlink(filepath.Join("dotfiles", "config.yaml"), link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	if err := WriteFileAtomic(link, []byte("new"), 0644); err != nil {
+		t.Fatalf("WriteFileAtomic failed: %v", err)
+	}
+
+	assertSymlink(t, link)
+	content, _ := os.ReadFile(target)
+	if string(content) != "new" {
+		t.Errorf("expected target to contain %q, got %q", "new", content)
+	}
+}
+
+func TestWriteFileAtomicRejectsASymlinkLoop(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first")
+	second := filepath.Join(dir, "second")
+	if err := os.Symlink(second, first); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+	if err := os.Symlink(first, second); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := WriteFileAtomic(first, []byte("x"), 0644); !errors.Is(err, ErrTooManyLinks) {
+		t.Errorf("expected ErrTooManyLinks, got %v", err)
+	}
+}
+
+func TestWriteFilePrivateTightensAnExistingFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pats.yaml")
+	if err := os.WriteFile(path, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := WriteFilePrivate(path, []byte("new")); err != nil {
+		t.Fatalf("WriteFilePrivate failed: %v", err)
+	}
+
+	content, _ := os.ReadFile(path)
+	if string(content) != "new" {
+		t.Errorf("expected %q, got %q", "new", content)
+	}
+	info, _ := os.Stat(path)
+	if info.Mode().Perm() != PrivateFileMode {
+		t.Errorf("expected mode %v, got %v", PrivateFileMode, info.Mode().Perm())
+	}
+}
+
+func TestWriteFilePrivateWritesThroughSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target.json")
+	link := filepath.Join(dir, "link.json")
+	if err := os.WriteFile(target, []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	if err := WriteFilePrivate(link, []byte("new")); err != nil {
+		t.Fatalf("WriteFilePrivate failed: %v", err)
+	}
+
+	assertSymlink(t, link)
+	info, _ := os.Stat(target)
+	if info.Mode().Perm() != PrivateFileMode {
+		t.Errorf("expected target mode %v, got %v", PrivateFileMode, info.Mode().Perm())
+	}
+}
+
+func assertSymlink(t *testing.T, path string) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("expected %s to remain a symlink", path)
 	}
 }
