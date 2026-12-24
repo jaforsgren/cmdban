@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -25,8 +26,8 @@ func markdownTestTask() *task.Task {
 
 func TestADOTaskMarkdownIncludesAllSections(t *testing.T) {
 	comments := []azuredevops.Comment{
-		{Text: "**Looks** fixed", CreatedBy: azuredevops.IdentityRef{DisplayName: "Ada"}, CreatedDate: "2026-11-01T10:00:00Z"},
-		{Text: "Verified", CreatedBy: azuredevops.IdentityRef{DisplayName: "Bob"}, CreatedDate: "2026-11-02T10:00:00Z"},
+		{Text: "**Looks** fixed", CreatedBy: adoclient.IdentityRef{DisplayName: "Ada"}, CreatedDate: "2026-11-01T10:00:00Z"},
+		{Text: "Verified", CreatedBy: adoclient.IdentityRef{DisplayName: "Bob"}, CreatedDate: "2026-11-02T10:00:00Z"},
 	}
 
 	md := adoTaskMarkdown(markdownTestTask(), "https://dev.azure.com/org/proj/_workitems/edit/2240", comments)

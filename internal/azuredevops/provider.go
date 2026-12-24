@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/app"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
@@ -165,7 +166,7 @@ func (p *Provider) AddComment(workItemID int, text string) error {
 	return AddComment(p.config, token, workItemID, text)
 }
 
-func (p *Provider) FetchOrgUsers() ([]IdentityRef, error) {
+func (p *Provider) FetchOrgUsers() ([]adoclient.IdentityRef, error) {
 	token, err := p.token()
 	if err != nil {
 		return nil, err
@@ -173,7 +174,7 @@ func (p *Provider) FetchOrgUsers() ([]IdentityRef, error) {
 	return FetchOrgUsers(p.config, token)
 }
 
-func (p *Provider) FetchWorkItemPeople(workItemID int) ([]IdentityRef, error) {
+func (p *Provider) FetchWorkItemPeople(workItemID int) ([]adoclient.IdentityRef, error) {
 	token, err := p.token()
 	if err != nil {
 		return nil, err

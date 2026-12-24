@@ -3,7 +3,7 @@ package mentioncache
 import (
 	"time"
 
-	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 // Store keeps the people comments can mention, per Azure DevOps
@@ -15,6 +15,6 @@ type Store struct {
 }
 
 type Entry struct {
-	FetchedAt time.Time                 `yaml:"fetched_at"`
-	Users     []azuredevops.IdentityRef `yaml:"users"`
+	FetchedAt time.Time               `yaml:"fetched_at"`
+	Users     []adoclient.IdentityRef `yaml:"users"`
 }

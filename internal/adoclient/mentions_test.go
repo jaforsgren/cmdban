@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/mentions_test.go.
+
+package adoclient
 
 import "testing"
 
@@ -60,5 +62,13 @@ func TestResolvedMentionsDisplayAsNames(t *testing.T) {
 	resolved := ResolveMentions("@<jane@contoso.com>", mentionTestUsers)
 	if got := DisplayMentions(resolved, mentionTestUsers); got != "@Jane Doe" {
 		t.Errorf("round trip = %q, want %q", got, "@Jane Doe")
+	}
+}
+
+func TestMentionedIDsListsEachTargetOnce(t *testing.T) {
+	got := MentionedIDs("@<11111111-aaaa> and @<22222222-bbbb>, again @<11111111-AAAA>; mail a@b.c")
+	want := []string{"11111111-aaaa", "22222222-bbbb"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("MentionedIDs() = %v, want %v", got, want)
 	}
 }

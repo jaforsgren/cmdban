@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -349,8 +350,8 @@ func filterFeaturesAndStories(tasks []*task.Task) []*task.Task {
 func workItemToTask(item WorkItem, cfg *config.AzureDevOpsConfig) *task.Task {
 	f := item.Fields
 	lane := laneForWorkItem(cfg, f)
-	desc := htmlToMarkdown(f.Description)
-	reproSteps := htmlToMarkdown(f.ReproSteps)
+	desc := adoclient.HTMLToMarkdown(f.Description)
+	reproSteps := adoclient.HTMLToMarkdown(f.ReproSteps)
 
 	var assignee string
 	if f.AssignedTo != nil {
@@ -433,7 +434,7 @@ func AddComment(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int, te
 
 // FetchOrgUsers returns everyone in the board's organization. Listing them
 // needs a PAT with the Member Entitlement Management (Read) scope.
-func FetchOrgUsers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef, error) {
+func FetchOrgUsers(adoCfg *config.AzureDevOpsConfig, pat string) ([]adoclient.IdentityRef, error) {
 	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
 	users, err := client.FetchOrgUsers()
 	if err != nil {
@@ -444,7 +445,7 @@ func FetchOrgUsers(adoCfg *config.AzureDevOpsConfig, pat string) ([]IdentityRef,
 
 // FetchWorkItemPeople returns the board team's direct members and everyone
 // who edited or commented on the work item.
-func FetchWorkItemPeople(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int) ([]IdentityRef, error) {
+func FetchWorkItemPeople(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int) ([]adoclient.IdentityRef, error) {
 	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
 	people, err := client.FetchWorkItemPeople(workItemID)
 	if err != nil {
@@ -501,13 +502,13 @@ func AddRemoteTag(adoCfg *config.AzureDevOpsConfig, pat string, t *task.Task, ta
 
 // UpdateRemoteTitleAndDescription pushes an edited title and markdown
 // description back to the work item, converting the description to the HTML
-// ADO stores (the inverse of htmlToMarkdown on the read side).
+// ADO stores (the inverse of adoclient.HTMLToMarkdown on the read side).
 func UpdateRemoteTitleAndDescription(adoCfg *config.AzureDevOpsConfig, pat string, t *task.Task, title, description string) error {
 	if t.ADOItemID == 0 {
 		return fmt.Errorf("task %q has no ADO item ID", t.ID)
 	}
 	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
-	if err := client.UpdateWorkItemTitleAndDescription(t.ADOItemID, title, markdownToHTML(description)); err != nil {
+	if err := client.UpdateWorkItemTitleAndDescription(t.ADOItemID, title, adoclient.MarkdownToHTML(description)); err != nil {
 		return fmt.Errorf("updating work item %d title and description: %w", t.ADOItemID, err)
 	}
 	return nil

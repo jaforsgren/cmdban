@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 type WorkItemReference struct {
@@ -27,34 +29,26 @@ type WorkItemLinkRelation struct {
 	Target *WorkItemReference `json:"target"`
 }
 
-type IdentityRef struct {
-	DisplayName string `json:"displayName"`
-	ID          string `json:"id"`
-	UniqueName  string `json:"uniqueName,omitempty"`
-	// IsContainer marks a group, which can't be mentioned as a person.
-	IsContainer bool `json:"isContainer,omitempty"`
-}
-
 type Profile struct {
 	ID string `json:"id"`
 }
 
 type WorkItemFields struct {
-	ID            int          `json:"System.Id"`
-	Title         string       `json:"System.Title"`
-	State         string       `json:"System.State"`
-	Description   string       `json:"System.Description"`
-	ReproSteps    string       `json:"Microsoft.VSTS.TCM.ReproSteps"`
-	Tags          string       `json:"System.Tags"`
-	WorkItemType  string       `json:"System.WorkItemType"`
-	AssignedTo    *IdentityRef `json:"System.AssignedTo"`
-	CreatedBy     *IdentityRef `json:"System.CreatedBy"`
-	IterationPath string       `json:"System.IterationPath"`
-	ChangedDate   string       `json:"System.ChangedDate"`
-	CreatedDate   string       `json:"System.CreatedDate"`
-	Parent        int          `json:"System.Parent"`
-	BoardColumn   string       `json:"System.BoardColumn"`
-	CommentCount  int          `json:"System.CommentCount"`
+	ID            int                    `json:"System.Id"`
+	Title         string                 `json:"System.Title"`
+	State         string                 `json:"System.State"`
+	Description   string                 `json:"System.Description"`
+	ReproSteps    string                 `json:"Microsoft.VSTS.TCM.ReproSteps"`
+	Tags          string                 `json:"System.Tags"`
+	WorkItemType  string                 `json:"System.WorkItemType"`
+	AssignedTo    *adoclient.IdentityRef `json:"System.AssignedTo"`
+	CreatedBy     *adoclient.IdentityRef `json:"System.CreatedBy"`
+	IterationPath string                 `json:"System.IterationPath"`
+	ChangedDate   string                 `json:"System.ChangedDate"`
+	CreatedDate   string                 `json:"System.CreatedDate"`
+	Parent        int                    `json:"System.Parent"`
+	BoardColumn   string                 `json:"System.BoardColumn"`
+	CommentCount  int                    `json:"System.CommentCount"`
 	// KanbanColumns holds each team board's column field (WEF_<id>_Kanban.Column)
 	// by reference name. System.BoardColumn only reflects the board of the
 	// team owning the item's area path, which differs from the configured
@@ -141,17 +135,6 @@ type TeamSettings struct {
 
 type TeamFieldValues struct {
 	DefaultValue string `json:"defaultValue"`
-}
-
-type ConnectionData struct {
-	AuthenticatedUser struct {
-		ID         string `json:"id"`
-		Properties struct {
-			Account struct {
-				Value string `json:"$value"`
-			} `json:"Account"`
-		} `json:"properties"`
-	} `json:"authenticatedUser"`
 }
 
 // NewWorkItem is everything set on a work item created from cmdban.
@@ -279,54 +262,17 @@ type AccountListResponse struct {
 	Value []Account `json:"value"`
 }
 
-type Project struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type ProjectListResponse struct {
-	Count int       `json:"count"`
-	Value []Project `json:"value"`
-}
-
 type Team struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
-type TeamMember struct {
-	Identity IdentityRef `json:"identity"`
-}
-
-type TeamMemberListResponse struct {
-	Value []TeamMember `json:"value"`
-}
-
 type WorkItemUpdate struct {
-	RevisedBy IdentityRef `json:"revisedBy"`
+	RevisedBy adoclient.IdentityRef `json:"revisedBy"`
 }
 
 type WorkItemUpdateListResponse struct {
 	Value []WorkItemUpdate `json:"value"`
-}
-
-// GraphUser is the account behind a user entitlement; PrincipalName is the
-// account name work item fields call uniqueName.
-type GraphUser struct {
-	DisplayName   string `json:"displayName"`
-	PrincipalName string `json:"principalName"`
-}
-
-// UserEntitlement is one user with access to the organization; its ID is the
-// user's identity id.
-type UserEntitlement struct {
-	ID   string    `json:"id"`
-	User GraphUser `json:"user"`
-}
-
-type UserEntitlementListResponse struct {
-	Items             []UserEntitlement `json:"items"`
-	ContinuationToken string            `json:"continuationToken"`
 }
 
 type TeamListResponse struct {
@@ -357,10 +303,10 @@ type BacklogWorkItemsResponse struct {
 }
 
 type Comment struct {
-	ID          int         `json:"id"`
-	Text        string      `json:"text"`
-	CreatedBy   IdentityRef `json:"createdBy"`
-	CreatedDate string      `json:"createdDate"`
+	ID          int                   `json:"id"`
+	Text        string                `json:"text"`
+	CreatedBy   adoclient.IdentityRef `json:"createdBy"`
+	CreatedDate string                `json:"createdDate"`
 }
 
 type addCommentRequest struct {
@@ -380,49 +326,6 @@ type WorkItemRelation struct {
 type WorkItemWithRelations struct {
 	ID        int                `json:"id"`
 	Relations []WorkItemRelation `json:"relations"`
-}
-
-type PullRequestReviewer struct {
-	DisplayName string `json:"displayName"`
-	Vote        int    `json:"vote"`
-}
-
-type GitRepository struct {
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	WebURL  string  `json:"webUrl"`
-	Project Project `json:"project"`
-}
-
-type GitCommitRef struct {
-	CommitID string `json:"commitId"`
-}
-
-type PullRequest struct {
-	PullRequestID   int                   `json:"pullRequestId"`
-	Title           string                `json:"title"`
-	Description     string                `json:"description"`
-	Status          string                `json:"status"`
-	IsDraft         bool                  `json:"isDraft"`
-	TargetRefName   string                `json:"targetRefName"`
-	ClosedDate      string                `json:"closedDate"`
-	Repository      GitRepository         `json:"repository"`
-	Reviewers       []PullRequestReviewer `json:"reviewers"`
-	LastMergeCommit GitCommitRef          `json:"lastMergeCommit"`
-}
-
-type PullRequestComment struct {
-	CommentType string `json:"commentType"`
-	IsDeleted   bool   `json:"isDeleted"`
-}
-
-type PullRequestThread struct {
-	IsDeleted bool                 `json:"isDeleted"`
-	Comments  []PullRequestComment `json:"comments"`
-}
-
-type PullRequestThreadListResponse struct {
-	Value []PullRequestThread `json:"value"`
 }
 
 type BuildDefinitionRef struct {
@@ -447,10 +350,6 @@ type Build struct {
 
 type BuildListResponse struct {
 	Value []Build `json:"value"`
-}
-
-type PullRequestListResponse struct {
-	Value []PullRequest `json:"value"`
 }
 
 // RelationPatchValue is a link added to a work item's relations.

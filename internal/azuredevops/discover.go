@@ -2,10 +2,8 @@ package azuredevops
 
 import (
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
 // CurrentUserID resolves the ADO identity ID (GUID) of the PAT's owner. It
@@ -23,10 +21,7 @@ func (c *Client) CurrentUserID() (string, error) {
 // accessible to the given PAT. Works for both all-org and single-org PATs.
 // Returns an error if the token lacks the profile read scope.
 func DiscoverOrganizations(pat string) ([]string, error) {
-	c := &Client{
-		pat:  pat,
-		http: &http.Client{Timeout: 10 * time.Second},
-	}
+	c := NewClient("", "", "", pat)
 
 	userID, err := c.CurrentUserID()
 	if err != nil {
@@ -50,16 +45,12 @@ func DiscoverOrganizations(pat string) ([]string, error) {
 }
 
 func DiscoverProjects(org, pat string) ([]string, error) {
-	c := NewClient(org, "", "", pat)
-	projectsURL := fmt.Sprintf("https://dev.azure.com/%s/_apis/projects?$top=200&api-version=%s", url.PathEscape(org), apiVersion)
-
-	var resp ProjectListResponse
-	if err := c.get(projectsURL, &resp); err != nil {
+	projects, err := NewClient(org, "", "", pat).ado.ListProjects(requestContext())
+	if err != nil {
 		return nil, fmt.Errorf("fetching projects: %w", err)
 	}
-
-	names := make([]string, len(resp.Value))
-	for i, p := range resp.Value {
+	names := make([]string, len(projects))
+	for i, p := range projects {
 		names[i] = p.Name
 	}
 	return names, nil
@@ -116,8 +107,8 @@ func DiscoverBacklogs(org, project, team, pat string) ([]Backlog, error) {
 func DiscoverTeams(org, project, pat string) ([]string, error) {
 	c := NewClient(org, project, "", pat)
 	teamsURL := fmt.Sprintf(
-		"https://dev.azure.com/%s/_apis/projects/%s/teams?$top=200&api-version=%s",
-		url.PathEscape(org), url.PathEscape(project), apiVersion,
+		"%s/_apis/projects/%s/teams?$top=200&api-version=%s",
+		c.ado.OrgURL(), url.PathEscape(project), apiVersion,
 	)
 
 	var resp TeamListResponse

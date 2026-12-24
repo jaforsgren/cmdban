@@ -7,8 +7,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/appdir"
-	"github.com/jaforsgren/cmdban/internal/azuredevops"
 )
 
 const (
@@ -54,7 +54,7 @@ func (s *Store) Save() error {
 
 // Fresh returns the organization's cached users unless they are older than
 // TTL.
-func (s *Store) Fresh(org string, now time.Time) ([]azuredevops.IdentityRef, bool) {
+func (s *Store) Fresh(org string, now time.Time) ([]adoclient.IdentityRef, bool) {
 	entry, ok := s.Orgs[org]
 	if !ok || now.Sub(entry.FetchedAt) > TTL {
 		return nil, false
@@ -64,10 +64,10 @@ func (s *Store) Fresh(org string, now time.Time) ([]azuredevops.IdentityRef, boo
 
 // Users returns the organization's cached users however old they are,
 // enough to name the people already mentioned in comments.
-func (s *Store) Users(org string) []azuredevops.IdentityRef {
+func (s *Store) Users(org string) []adoclient.IdentityRef {
 	return s.Orgs[org].Users
 }
 
-func (s *Store) Put(org string, users []azuredevops.IdentityRef, now time.Time) {
+func (s *Store) Put(org string, users []adoclient.IdentityRef, now time.Time) {
 	s.Orgs[org] = Entry{FetchedAt: now, Users: users}
 }

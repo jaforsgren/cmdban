@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jaforsgren/cmdban/internal/azuredevops"
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 var (
-	testUsers = []azuredevops.IdentityRef{{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"}}
+	testUsers = []adoclient.IdentityRef{{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"}}
 	testOrg   = "org"
 	testNow   = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 )

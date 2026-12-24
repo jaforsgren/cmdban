@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/markdownhtml.go.
+
+package adoclient
 
 import (
 	"fmt"
@@ -7,7 +9,7 @@ import (
 	"strings"
 )
 
-// markdownToHTML converts the markdown subset htmlToMarkdown produces back
+// MarkdownToHTML converts the markdown subset HTMLToMarkdown produces back
 // to HTML for System.Description, so editing a work item in $EDITOR keeps
 // its formatting: paragraphs (single newlines become <br>), headings,
 // bullet and numbered lists, fenced code, bold, italic, inline code, links
@@ -41,7 +43,7 @@ type markdownHTMLWriter struct {
 	inCode    bool
 }
 
-func markdownToHTML(markdown string) string {
+func MarkdownToHTML(markdown string) string {
 	w := &markdownHTMLWriter{}
 	for _, line := range strings.Split(strings.ReplaceAll(markdown, "\r", ""), "\n") {
 		w.writeLine(line)

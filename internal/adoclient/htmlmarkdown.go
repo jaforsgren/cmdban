@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/htmlmarkdown.go.
+
+package adoclient
 
 import (
 	"fmt"
@@ -9,7 +11,7 @@ import (
 )
 
 // ADO stores System.Description and older comments as HTML, while fields such
-// as repro steps and newer comments are markdown. htmlToMarkdown turns the
+// as repro steps and newer comments are markdown. HTMLToMarkdown turns the
 // HTML into markdown the card view can render, and leaves markdown as is.
 var (
 	htmlTagRegex          = regexp.MustCompile(`<[^>]+>`)
@@ -46,7 +48,7 @@ const (
 	markdownLinkFormat = "[%s](%s)"
 )
 
-func htmlToMarkdown(s string) string {
+func HTMLToMarkdown(s string) string {
 	if !htmlLooksLikeRegex.MatchString(s) {
 		return tidyMarkdown(html.UnescapeString(s))
 	}
@@ -127,7 +129,7 @@ func markdownLink(anchor string) string {
 }
 
 // tidyMarkdown normalises markdown into one layout, so text read from ADO
-// and text that went through markdownToHTML and back come out identical:
+// and text that went through MarkdownToHTML and back come out identical:
 // trimmed lines (except inside code fences), single spaces after list
 // markers, bare URLs for self-labelled links, a blank line around headings,
 // code fences and the start of a list, and tight lists.
@@ -193,7 +195,7 @@ func continueNumbering(line string, out []string) string {
 }
 
 // markdownSelfLinks turns [url](url) into the bare url, which is how
-// markdownToHTML's linked bare URLs read back.
+// MarkdownToHTML's linked bare URLs read back.
 func markdownSelfLinks(line string) string {
 	return markdownLinkRegex.ReplaceAllStringFunc(line, func(link string) string {
 		parts := markdownLinkRegex.FindStringSubmatch(link)

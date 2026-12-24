@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/mentioncache"
 )
@@ -36,7 +37,7 @@ const (
 type mentionUsersLoadedMsg struct {
 	workItemID int
 	org        string
-	users      []azuredevops.IdentityRef
+	users      []adoclient.IdentityRef
 	orgErr     error
 	err        error
 }
@@ -107,7 +108,7 @@ type commentEditorSession struct {
 	scriptPath  string
 }
 
-func newCommentEditorSession(workItemID int, users []azuredevops.IdentityRef) (commentEditorSession, error) {
+func newCommentEditorSession(workItemID int, users []adoclient.IdentityRef) (commentEditorSession, error) {
 	dir, err := os.MkdirTemp("", fmt.Sprintf("cmdban-comment-%d-*", workItemID))
 	if err != nil {
 		return commentEditorSession{}, err
@@ -120,7 +121,7 @@ func newCommentEditorSession(workItemID int, users []azuredevops.IdentityRef) (c
 	return session, nil
 }
 
-func (s *commentEditorSession) writeFiles(users []azuredevops.IdentityRef) error {
+func (s *commentEditorSession) writeFiles(users []adoclient.IdentityRef) error {
 	if err := os.WriteFile(s.commentPath, nil, editorTempFilePerms); err != nil {
 		return err
 	}

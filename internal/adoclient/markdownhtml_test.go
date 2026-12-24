@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/markdownhtml_test.go.
+
+package adoclient
 
 import "testing"
 
@@ -40,7 +42,7 @@ func TestMarkdownToHTML(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		if got := markdownToHTML(tt.in); got != tt.want {
+		if got := MarkdownToHTML(tt.in); got != tt.want {
 			t.Errorf("%s:\n got  %q\n want %q", tt.name, got, tt.want)
 		}
 	}
@@ -59,30 +61,30 @@ func TestMarkdownSurvivesRoundTrip(t *testing.T) {
 		"Example:\n\n```ts\nconst a = 1 < 2;\n```\n\nAfter",
 	}
 	for _, in := range inputs {
-		if got := htmlToMarkdown(markdownToHTML(in)); got != in {
+		if got := HTMLToMarkdown(MarkdownToHTML(in)); got != in {
 			t.Errorf("round trip changed %q into %q", in, got)
 		}
 	}
 }
 
 func TestAutoNumberedListsReadSequentially(t *testing.T) {
-	if got, want := htmlToMarkdown("1. a\n1. b\n1. c"), "1. a\n2. b\n3. c"; got != want {
-		t.Fatalf("htmlToMarkdown() = %q, want %q", got, want)
+	if got, want := HTMLToMarkdown("1. a\n1. b\n1. c"), "1. a\n2. b\n3. c"; got != want {
+		t.Fatalf("HTMLToMarkdown() = %q, want %q", got, want)
 	}
 }
 
 func TestNumberedListResumesWithStart(t *testing.T) {
-	got := markdownToHTML("1. one\n- nested\n2. two")
+	got := MarkdownToHTML("1. one\n- nested\n2. two")
 
 	if want := `<ol><li>one</li></ol><ul><li>nested</li></ul><ol start="2"><li>two</li></ol>`; got != want {
-		t.Fatalf("markdownToHTML() = %q, want %q", got, want)
+		t.Fatalf("MarkdownToHTML() = %q, want %q", got, want)
 	}
 }
 
 func TestHTMLToMarkdownNumbersOrderedLists(t *testing.T) {
-	got := htmlToMarkdown("<ol><li>first</li><li>second</li></ol><ul><li>bullet</li></ul>")
+	got := HTMLToMarkdown("<ol><li>first</li><li>second</li></ol><ul><li>bullet</li></ul>")
 
 	if want := "1. first\n2. second\n- bullet"; got != want {
-		t.Fatalf("htmlToMarkdown() = %q, want %q", got, want)
+		t.Fatalf("HTMLToMarkdown() = %q, want %q", got, want)
 	}
 }

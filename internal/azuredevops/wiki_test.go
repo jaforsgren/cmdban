@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/cmdban/internal/config"
+
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 func TestParseWikiURLReadsPageIDAndSlug(t *testing.T) {
@@ -57,9 +59,7 @@ func TestDescendantCountCountsEveryLevel(t *testing.T) {
 }
 
 func testClient(serverURL string) *Client {
-	c := NewClient("org", "proj", "", "pat")
-	c.host = serverURL
-	return c
+	return NewClient("org", "proj", "", "pat", adoclient.WithHost(serverURL))
 }
 
 func TestFetchWikiPageTreeByIDSortsSubPagesInNavigationOrder(t *testing.T) {

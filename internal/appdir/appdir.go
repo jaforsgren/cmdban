@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/jaforsgren/cmdban/internal/fsutil"
+	"github.com/jaforsgren/cmdban/internal/pat"
 	"github.com/jaforsgren/cmdban/internal/seen"
 )
 
@@ -21,7 +22,7 @@ const (
 
 const (
 	ConfigFile         = "config.yaml"
-	PATsFile           = "pats.yaml"
+	PATsFile           = pat.FileName
 	SeenFile           = seen.FileName
 	CommentReadsFile   = "comment-reads.yaml" // only read to move its counts into SeenFile
 	MentionUsersFile   = "mention-users.yaml"

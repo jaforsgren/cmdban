@@ -2,6 +2,7 @@ package azuredevops
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 func TestDedupeIntsRemovesDuplicatesPreservingOrder(t *testing.T) {
@@ -153,7 +156,7 @@ func TestCommentListResponseUnmarshal(t *testing.T) {
 			{
 				ID:          7,
 				Text:        "<p>Looks good</p>",
-				CreatedBy:   IdentityRef{DisplayName: "Jane Doe", ID: "abc-123"},
+				CreatedBy:   adoclient.IdentityRef{DisplayName: "Jane Doe", ID: "abc-123"},
 				CreatedDate: "2026-08-11T10:00:00Z",
 			},
 		},
@@ -203,7 +206,7 @@ func TestProjectRelativePathPrefixesProject(t *testing.T) {
 	}
 }
 
-func TestTeamDefaultsAndConnectionDataUnmarshal(t *testing.T) {
+func TestTeamDefaultsUnmarshal(t *testing.T) {
 	var settings TeamSettings
 	if err := json.Unmarshal([]byte(`{"defaultIteration":{"name":"Continuous","path":"\\Team\\Continuous"}}`), &settings); err != nil {
 		t.Fatalf("unmarshal TeamSettings: %v", err)
@@ -211,14 +214,28 @@ func TestTeamDefaultsAndConnectionDataUnmarshal(t *testing.T) {
 	if settings.DefaultIteration.Path != `\Team\Continuous` {
 		t.Fatalf("DefaultIteration.Path = %q", settings.DefaultIteration.Path)
 	}
+}
 
-	var data ConnectionData
-	raw := `{"authenticatedUser":{"properties":{"Account":{"$type":"System.String","$value":"me@example.com"}}}}`
-	if err := json.Unmarshal([]byte(raw), &data); err != nil {
-		t.Fatalf("unmarshal ConnectionData: %v", err)
+func TestCurrentUserUniqueNameReadsTheAccountName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"authenticatedUser":{"id":"u1","properties":{"Account":{"$type":"System.String","$value":"me@example.com"}}}}`))
+	}))
+	defer srv.Close()
+
+	got, err := NewClient("org", "proj", "team", "pat", adoclient.WithHost(srv.URL)).CurrentUserUniqueName()
+	if err != nil || got != "me@example.com" {
+		t.Fatalf("CurrentUserUniqueName() = %q, %v; want me@example.com", got, err)
 	}
-	if got := data.AuthenticatedUser.Properties.Account.Value; got != "me@example.com" {
-		t.Fatalf("account = %q, want %q", got, "me@example.com")
+}
+
+func TestCurrentUserUniqueNameWithoutAnAccountFails(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"authenticatedUser":{"id":"u1"}}`))
+	}))
+	defer srv.Close()
+
+	if _, err := NewClient("org", "proj", "team", "pat", adoclient.WithHost(srv.URL)).CurrentUserUniqueName(); !errors.Is(err, adoclient.ErrNoAccountName) {
+		t.Fatalf("err = %v, want ErrNoAccountName", err)
 	}
 }
 
@@ -401,40 +418,6 @@ func TestCurrentIterationPathFallsBackToTeamDefaultWhenTeamHasNoSprints(t *testi
 	}
 }
 
-func TestFetchOrgUsersFollowsContinuationTokens(t *testing.T) {
-	var requests []*url.URL
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests = append(requests, r.URL)
-		if r.URL.Query().Get("continuationToken") == "" {
-			fmt.Fprint(w, `{"items":[
-				{"id":"11111111-aaaa","user":{"displayName":"Jane Doe","principalName":"jane@contoso.com"}},
-				{"id":"33333333-cccc","user":{"displayName":"No Account"}}
-			],"continuationToken":"page 2"}`)
-			return
-		}
-		fmt.Fprint(w, `{"items":[{"id":"22222222-bbbb","user":{"displayName":"John Smith","principalName":"john@contoso.com"}}]}`)
-	}))
-	defer srv.Close()
-
-	c := NewClient("org", "proj", "team", "pat")
-	c.entitlementsHost = srv.URL
-	users, err := c.FetchOrgUsers()
-	if err != nil {
-		t.Fatalf("FetchOrgUsers() error = %v", err)
-	}
-
-	want := []IdentityRef{
-		{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"},
-		{ID: "22222222-bbbb", DisplayName: "John Smith", UniqueName: "john@contoso.com"},
-	}
-	if !reflect.DeepEqual(users, want) {
-		t.Errorf("FetchOrgUsers() = %+v, want %+v", users, want)
-	}
-	if len(requests) != 2 || requests[0].Path != "/org/_apis/userentitlements" || requests[1].Query().Get("continuationToken") != "page 2" {
-		t.Errorf("requests = %v, want the first page then the continuation", requests)
-	}
-}
-
 func TestFetchWorkItemPeopleCombinesTeamEditorsAndCommenters(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -460,14 +443,13 @@ func TestFetchWorkItemPeopleCombinesTeamEditorsAndCommenters(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := NewClient("org", "proj", "team", "pat")
-	c.host = srv.URL
+	c := NewClient("org", "proj", "team", "pat", adoclient.WithHost(srv.URL))
 	people, err := c.FetchWorkItemPeople(42)
 	if err != nil {
 		t.Fatalf("FetchWorkItemPeople() error = %v", err)
 	}
 
-	want := []IdentityRef{
+	want := []adoclient.IdentityRef{
 		{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"},
 		{ID: "22222222-bbbb", DisplayName: "John Smith", UniqueName: "john@contoso.com"},
 		{ID: "33333333-cccc", DisplayName: "Ada Lovelace", UniqueName: "ada@contoso.com"},

@@ -1,8 +1,11 @@
 package azuredevops
 
 import (
+	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
 func TestParsePullRequestRefsHandlesBothSlashEscapes(t *testing.T) {
@@ -25,33 +28,6 @@ func TestParsePullRequestRefsHandlesBothSlashEscapes(t *testing.T) {
 	}
 }
 
-func TestCountReviewerVotes(t *testing.T) {
-	approvals, rejections := countReviewerVotes([]PullRequestReviewer{
-		{Vote: reviewerVoteApproved},
-		{Vote: reviewerVoteApprovedWithSuggestions},
-		{Vote: 0},
-		{Vote: -5},
-		{Vote: reviewerVoteRejected},
-	})
-
-	if approvals != 2 || rejections != 1 {
-		t.Fatalf("countReviewerVotes() = (%d, %d), want (2, 1)", approvals, rejections)
-	}
-}
-
-func TestCountPullRequestCommentsSkipsSystemAndDeleted(t *testing.T) {
-	threads := []PullRequestThread{
-		{Comments: []PullRequestComment{{CommentType: "text"}, {CommentType: "text", IsDeleted: true}}},
-		{Comments: []PullRequestComment{{CommentType: commentTypeSystem}}},
-		{IsDeleted: true, Comments: []PullRequestComment{{CommentType: "text"}}},
-		{Comments: []PullRequestComment{{CommentType: "text"}, {CommentType: "text"}}},
-	}
-
-	if got := countPullRequestComments(threads); got != 3 {
-		t.Fatalf("countPullRequestComments() = %d, want 3", got)
-	}
-}
-
 func TestPipelineRunsForCommitKeepsOnlyMergeCommitBuilds(t *testing.T) {
 	merged := Build{BuildNumber: "1.0", Status: "completed", Result: "succeeded", SourceVersion: "abc"}
 	merged.Definition.Name = "CI"
@@ -66,24 +42,6 @@ func TestPipelineRunsForCommitKeepsOnlyMergeCommitBuilds(t *testing.T) {
 	}
 }
 
-func TestPullRequestWebURL(t *testing.T) {
-	pr := PullRequest{PullRequestID: 42, Repository: GitRepository{WebURL: "https://dev.azure.com/org/proj/_git/repo"}}
-
-	if got, want := pullRequestWebURL(pr), "https://dev.azure.com/org/proj/_git/repo/pullrequest/42"; got != want {
-		t.Fatalf("pullRequestWebURL() = %q, want %q", got, want)
-	}
-}
-
-func TestPullRequestURLUsesPRProject(t *testing.T) {
-	c := NewClient("org", "board-project", "team", "pat")
-
-	got := c.pullRequestURL(PullRequestRef{ProjectID: "pr-project", RepositoryID: "repo", ID: 7})
-
-	if want := "https://dev.azure.com/org/pr-project/_apis/git/repositories/repo/pullrequests/7"; got != want {
-		t.Fatalf("pullRequestURL() = %q, want %q", got, want)
-	}
-}
-
 func TestPullRequestArtifactURLRoundTrips(t *testing.T) {
 	ref := PullRequestRef{ProjectID: "proj", RepositoryID: "repo", ID: 99}
 
@@ -94,17 +52,17 @@ func TestPullRequestArtifactURLRoundTrips(t *testing.T) {
 	}
 }
 
-func testPullRequest(id int, title string) PullRequest {
-	return PullRequest{
+func testPullRequest(id int, title string) adoclient.PullRequest {
+	return adoclient.PullRequest{
 		PullRequestID: id,
 		Title:         title,
-		Status:        "active",
-		Repository:    GitRepository{ID: "repo", Name: "backend", Project: Project{ID: "proj"}},
+		Status:        adoclient.PullRequestStatusActive,
+		Repository:    adoclient.Repository{ID: "repo", Name: "backend", Project: adoclient.ProjectRef{ID: "proj"}},
 	}
 }
 
 func TestLinkablePullRequestsExcludesLinkedAndSortsNewestFirst(t *testing.T) {
-	prs := []PullRequest{testPullRequest(10, "old"), testPullRequest(30, "new"), testPullRequest(20, "linked")}
+	prs := []adoclient.PullRequest{testPullRequest(10, "old"), testPullRequest(30, "new"), testPullRequest(20, "linked")}
 
 	got := linkablePullRequests(prs, []PullRequestRef{{ID: 20}})
 
@@ -117,12 +75,24 @@ func TestLinkablePullRequestsExcludesLinkedAndSortsNewestFirst(t *testing.T) {
 }
 
 func TestLinkablePullRequestsCapsList(t *testing.T) {
-	prs := make([]PullRequest, myPullRequestsShown+5)
+	prs := make([]adoclient.PullRequest, myPullRequestsShown+5)
 	for i := range prs {
 		prs[i] = testPullRequest(i+1, "pr")
 	}
 
 	if got := linkablePullRequests(prs, nil); len(got) != myPullRequestsShown {
 		t.Fatalf("len = %d, want %d", len(got), myPullRequestsShown)
+	}
+}
+
+func TestFetchMergeCommitBuildsNeedsTheClosedDate(t *testing.T) {
+	c := NewClient("org", "proj", "team", "pat")
+	pr := testPullRequest(5, "done")
+
+	_, err := c.FetchMergeCommitBuilds(PullRequestRef{ProjectID: "proj", RepositoryID: "repo", ID: 5}, pr)
+
+	var missing *MissingClosedDateError
+	if !errors.As(err, &missing) || missing.PullRequestID != 5 {
+		t.Fatalf("err = %v, want a MissingClosedDateError for PR 5", err)
 	}
 }

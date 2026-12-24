@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/task"
 
@@ -115,7 +116,7 @@ func (m Model) withDisplayedMentions(comments []azuredevops.Comment) []azuredevo
 		known = append(known, c.CreatedBy)
 	}
 	for i := range comments {
-		comments[i].Text = azuredevops.DisplayMentions(comments[i].Text, known)
+		comments[i].Text = adoclient.DisplayMentions(comments[i].Text, known)
 	}
 	return comments
 }
@@ -143,7 +144,7 @@ type commentEditorFinishedMsg struct {
 	tempDir      string
 	commentPath  string
 	workItemID   int
-	mentionUsers []azuredevops.IdentityRef
+	mentionUsers []adoclient.IdentityRef
 	execErr      error
 }
 
@@ -160,7 +161,7 @@ func (m Model) openCommentEditor() (tea.Model, tea.Cmd) {
 // launchCommentEditor opens an empty markdown file in $EDITOR, with @mention
 // completion in Neovim; saving it with content posts the comment, leaving it
 // empty discards it.
-func (m Model) launchCommentEditor(workItemID int, users []azuredevops.IdentityRef) (tea.Model, tea.Cmd) {
+func (m Model) launchCommentEditor(workItemID int, users []adoclient.IdentityRef) (tea.Model, tea.Cmd) {
 	session, err := newCommentEditorSession(workItemID, users)
 	if err != nil {
 		statusCmd := m.setError("Error preparing comment editor", err)
@@ -197,7 +198,7 @@ func (m Model) handleCommentEditorFinished(msg commentEditorFinishedMsg) (tea.Mo
 	}
 
 	statusCmd := m.setStatus("Posting comment...")
-	return m, tea.Batch(statusCmd, m.postComment(msg.workItemID, azuredevops.ResolveMentions(text, msg.mentionUsers)))
+	return m, tea.Batch(statusCmd, m.postComment(msg.workItemID, adoclient.ResolveMentions(text, msg.mentionUsers)))
 }
 
 func (m Model) postComment(workItemID int, text string) tea.Cmd {

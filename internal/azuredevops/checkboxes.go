@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -17,7 +18,7 @@ var rawCheckboxMarkerRegex = regexp.MustCompile(`\[(?: |x|X|&nbsp;|&#160;|\x{00A
 
 // SaveCheckboxChanges writes pending toggles to the work item. It patches the
 // fields' raw values instead of converting edited markdown back, because
-// markdownToHTML would drop what it doesn't model, such as images and tables.
+// adoclient.MarkdownToHTML would drop what it doesn't model, such as images and tables.
 // The revision test makes ADO reject the write if the item changed after the
 // read.
 func SaveCheckboxChanges(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int, changes []task.CheckboxChange) error {
@@ -58,8 +59,8 @@ func workItemBodyPatch(item WorkItem, description, reproSteps string) []PatchOpe
 // applyCheckboxChanges applies on-screen checkbox numbers, which run through
 // the description and on into the repro steps, to the raw field values.
 func applyCheckboxChanges(description, reproSteps string, changes []task.CheckboxChange) (string, string, error) {
-	descriptionBoxes := task.ParseCheckboxes(htmlToMarkdown(description))
-	reproBoxes := task.ParseCheckboxes(htmlToMarkdown(reproSteps))
+	descriptionBoxes := task.ParseCheckboxes(adoclient.HTMLToMarkdown(description))
+	reproBoxes := task.ParseCheckboxes(adoclient.HTMLToMarkdown(reproSteps))
 	boxes := append(descriptionBoxes, reproBoxes...)
 
 	for _, change := range changes {
@@ -84,7 +85,7 @@ func applyCheckboxChanges(description, reproSteps string, changes []task.Checkbo
 // comparing to the expected markdown, so the read-side conversion stays the
 // only parser and a marker inside an attribute or code block is never hit.
 func setRawCheckbox(raw string, number int, checked bool) (string, error) {
-	current := htmlToMarkdown(raw)
+	current := adoclient.HTMLToMarkdown(raw)
 	want, ok := task.SetCheckbox(current, number, checked)
 	if !ok {
 		return "", fmt.Errorf("no checkbox %d in field", number)
@@ -98,7 +99,7 @@ func setRawCheckbox(raw string, number int, checked bool) (string, error) {
 	}
 	for _, loc := range rawCheckboxMarkerRegex.FindAllStringIndex(raw, -1) {
 		candidate := raw[:loc[0]] + marker + raw[loc[1]:]
-		if htmlToMarkdown(candidate) == want {
+		if adoclient.HTMLToMarkdown(candidate) == want {
 			return candidate, nil
 		}
 	}

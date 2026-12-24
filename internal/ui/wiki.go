@@ -148,7 +148,7 @@ func isWikiInputAction(action string) bool {
 
 // lookupPAT resolves a stored PAT name to its token.
 func (m Model) lookupPAT(name string) (string, error) {
-	token, ok := m.patStore.Get(name)
+	token, ok := m.patStore.Token(name)
 	if !ok {
 		return "", fmt.Errorf("PAT %q not found — run :pats to add it", name)
 	}
