@@ -1,6 +1,6 @@
 # Configuration
 
-Configuration is stored in `~/.cmdban/config.yaml` and created on first launch. Use `:config` to edit it in `$EDITOR`.
+Configuration is stored in `~/.cmdban/config.yaml` and created on first launch. Use `:config` to edit it in `$EDITOR`; it is reloaded when the editor exits.
 
 ```yaml
 current_board: personal
@@ -97,5 +97,5 @@ All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On st
 
 | Variable | Default | Description |
 |---|---|---|
-| `EDITOR` | `nvim` | Editor for tasks, work items and comments |
+| `VISUAL`, `EDITOR` | `nvim`, else `vim` | Editor for tasks, work items, comments and `:config` (`$VISUAL` wins over `$EDITOR`) |
 | `CMDBAN_CONFIG_DIR` | `~/.cmdban` | Directory holding the config and state files |

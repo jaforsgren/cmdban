@@ -31,7 +31,7 @@ Or build directly with Go:
 go install github.com/jaforsgren/cmdban/cmd/cmdban@latest
 ```
 
-Run with `cmdban`. The config is created on first launch.
+Run with `cmdban` (`--log <path>` also writes the session log to a file, `--version` prints the build). The config is created on first launch in `~/.cmdban/`.
 
 ## Getting started
 
@@ -47,7 +47,8 @@ Tasks are markdown files with a small metadata footer — see [task format](docs
 |---|---|
 | `:b` | Board switcher |
 | `:pats` | Manage personal access tokens |
-| `:config` | Edit configuration |
+| `:config` | Edit configuration (reloaded on exit) |
+| `:help` | Help |
 | `:adocolumns [board]` | Sync lanes from an Azure DevOps board |
 | `:wiki` / `:w [url]` | Wiki mode: browse Azure DevOps wiki pages; with a URL, add that page |
 | `:logs` | Log viewer |
@@ -62,13 +63,14 @@ Tasks are markdown files with a small metadata footer — see [task format](docs
 | `0`–`9` | Azure DevOps filters (type, unassigned, unread comments) |
 | `c` | Comments |
 | `tab` | Focus mode, or the PR and comments pane in the task view |
-| `?` / `q` | Help / back or quit |
+| `y` / `Y` | Copy card link / title |
+| `?` / `q` / `ctrl+c` | Help / back (quits on the board) / quit |
 
 See [all commands and shortcuts](docs/commands-and-keys.md).
 
 ## Configuration
 
-Configuration is stored in `~/.cmdban/config.yaml`. Use `:config` to edit it in `$EDITOR` (`nvim` by default).
+Configuration is stored in `~/.cmdban/config.yaml`. Use `:config` to edit it in `$EDITOR` (`$VISUAL`, then `$EDITOR`, then `nvim` or `vim`).
 
 See [configuration](docs/configuration.md) for boards, columns and other options, and [Azure DevOps](docs/azure-devops.md) for connecting a sprint board.
 

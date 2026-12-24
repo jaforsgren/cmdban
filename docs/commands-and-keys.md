@@ -1,6 +1,27 @@
 # Commands and keys
 
-Press `?` inside cmdban for the same list, grouped by view.
+Press `?` inside cmdban (or run `cmdban --help`) for the same list, grouped by view. The board, focus mode and the task view take their keys from one registry (`internal/ui/commands.go`), which also fills the top bar's SHORTCUTS and the help line under the status line.
+
+## Shared keys
+
+These mean the same in cmdban, postOffice and LGTMFaster:
+
+| Key | Action |
+|---|---|
+| `ctrl+c` | Quit, from anywhere (even while typing) |
+| `q` | Back; quits only on the board |
+| `?` / `:help` | Help |
+| `:` | Command mode; `tab` completes a command name |
+| `r` / `R` | Refresh / toggle auto-refresh |
+| `T` | Toggle the top bar (remembered as `top_bar_hidden`) |
+| `tab` | Side pane: focus mode on the board, the PR and comments pane in the task view |
+| `/` | Filter the board by title and tag |
+| `y` | Copy the card link (status "Copied …") |
+| `gg` / `G` | Top / bottom |
+| `ctrl+u` / `ctrl+d` | Half page up / down |
+| `:q`, `:help`, `:logs`, `:config` | Quit, help, log viewer, edit the config in `$EDITOR` (reloaded on exit) |
+
+`/` filters rather than searches (it hides the cards that don't match), so there is no `n` / `N` jump between matches.
 
 ## Opening things
 
@@ -15,13 +36,13 @@ cmdban, postOffice and LGTMFaster use the same keys to open an item outside the 
 
 ## Status line
 
-The bottom row shows the mode and the board at a glance, followed by the latest message:
+The bottom of the screen is always three rows: the command bar (the `:` / `/` / `>` prompt or a `y`/`n` question, otherwise empty), the status line, and a help line with the current view's navigation keys. The status line shows the mode and the board at a glance, followed by the latest message, which clears itself after a few seconds:
 
 ```text
  NORMAL │ 37 tasks │ 3 marked │ backend │ synced 12s ago
 ```
 
-The task count reads `5 of 37` while a filter hides some, the active search shows as `/query`, and visual select adds `N selected`. In wiki mode it shows the wiki count and when the wikis last synced. Typing `/` or `:` turns the row into a one-line prompt, such as `/authentication` or `:move done`.
+The task count reads `5 of 37` while a filter hides some, the active search shows as `/query`, and visual select adds `N selected`. In wiki mode it shows the wiki count and when the wikis last synced. Typing `/` or `:` opens a one-line prompt in the command bar, such as `/authentication` or `:move done`.
 
 ## Board
 
@@ -30,7 +51,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `h` / `l` | Left / right lane |
 | `j` / `k` | Up / down |
 | `gg` / `G` | Top / bottom of lane |
-| `ctrl+u` / `ctrl+f` | Half page up / down |
+| `ctrl+u` / `ctrl+d` | Half page up / down |
 | `enter` | View task |
 | `tab` | Focus mode |
 | `a` | New task |
@@ -41,19 +62,21 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `m` | Mark task |
 | `-` | New separator in the lane (markdown boards): a plain divider line that lands at the bottom like a new task; move it with `ctrl+k`/`ctrl+j`. Give it a title with `e` to label the line, or clear the title to make it plain again. Separators aren't counted as tasks |
 | `C` then `1`–`6` / `0` | Colour the card's ◆ with that `card_colors` preset / clear it (markdown boards); the status line lists the presets after `C` |
-| `x` / `ctrl+d` | Delete task (asks `y`/`n`) |
+| `x` | Delete task (asks `y`/`n`) |
 | `x` then `1`–`9` | Toggle that checkbox on the card; the task view shows each checkbox's number |
 | `u` / `ctrl+r` | Undo / redo moves, edits, tags, marks, colours, reordering, archiving, creating, and moves to another board. History lasts for the session, per board, and undo refuses to overwrite a card changed since |
 | `H` / `L` | Move task left / right |
 | `ctrl+k` / `ctrl+j` | Reorder task up / down |
-| `/` | Search titles and tags (`esc` clears) |
+| `/` | Filter by title and tag (`esc` clears) |
 | `.` | Minimize the lane |
 | `r` | Refresh |
 | `R` | Toggle auto-refresh: re-syncs every 30s (`auto_refresh_seconds`); the topbar's Synced line turns red while on |
-| `T` | Toggle the topbar (remembered as `hide_topbar`) |
+| `T` | Toggle the topbar (remembered as `top_bar_hidden`) |
 | `ctrl+b` | Board switcher (`a` new local, `A` new ADO, `e` edit selected, `r` rename selected, `space` enable/disable selected) |
 | `ctrl+n` | Next recent board |
 | `ctrl+m` | Move task to another board |
+| `y` / `Y` | Copy the card link / title to the clipboard |
+| `ctrl+o` | Open the card in the browser (ADO work item, or the first link in a markdown card) |
 | `:` | Command mode |
 | `?` | Help |
 | `q` | Quit |
@@ -72,8 +95,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `c` | Comments view; `a` there writes a comment in `$EDITOR` |
 | `o` | Open the work item read-only in `$EDITOR` as markdown, comments included |
 | `ctrl+o` | Open the work item in the browser |
-| `yp` | Copy the work item link to the clipboard |
-| `yr` | Copy the linked PRs to the clipboard: the card title, then one `repository: link` line per PR |
+| `:prlinks` | Copy the linked PRs to the clipboard: the card title, then one `repository: link` line per PR |
 | `O` | Open the board in the browser |
 | `ctrl+s` | Save the card's checkbox changes to Azure DevOps |
 | `x` then `u` | Discard the card's unsaved checkbox changes |
@@ -105,12 +127,13 @@ On Azure DevOps boards, moves and tags ask for `y`/`n` before writing.
 
 | Key | Action |
 |---|---|
-| `j` / `k` | Scroll |
+| `j` / `k`, `gg` / `G`, `ctrl+u` / `ctrl+d` | Scroll |
 | `tab` | Toggle the side pane: linked PRs (status, approvals, comments, pipeline runs) above the comments |
 | `J` / `K` | Scroll the comments pane |
 | `l` | Link one of your own PRs (any project in the org) |
 | `c` | Comments view |
-| `H` / `L`, `e`, `d`, `x`, `yp`, `yr` | Move, edit, toggle done, delete, copy link, copy PRs — as on the board |
+| `ctrl+g` | Edit in `$EDITOR` |
+| `H` / `L`, `e`, `d`, `x`, `y`, `Y` | Move, edit, toggle done, delete, copy link, copy title — as on the board |
 | `q` | Back |
 
 ## Focus mode
@@ -119,9 +142,10 @@ On Azure DevOps boards, moves and tags ask for `y`/`n` before writing.
 |---|---|
 | `j` / `k`, `h` / `l` | Select card / lane |
 | `enter` | Open card |
+| `ctrl+u` / `ctrl+d` | Scroll the card |
 | `tab` / `q` | Exit focus |
 
-Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `yp`, `yr`, `H` / `L`) work here too.
+Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `y`, `Y`, `ctrl+g`, `H` / `L`) work here too.
 
 ## Board switcher
 
@@ -146,7 +170,7 @@ Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `yp`, `yr`, `H` / `L`) work 
 | `z` | Expand or fold the selected page, keeping the selection |
 | `Z` | Expand the selected page and everything beneath it; when all of it is already open, fold it all |
 | `enter` | Read the page full screen (`j` / `k` scroll, `q` back) |
-| `tab` | Toggle a preview of the selected page beside the tree (`ctrl+u` / `ctrl+f` scroll it) |
+| `tab` | Toggle a preview of the selected page beside the tree (`ctrl+u` / `ctrl+d` scroll it) |
 | `ctrl+g` | Edit the page in `$EDITOR`; on save you're asked before the change is published to Azure DevOps |
 | `o` | Open the page read-only in `$EDITOR` |
 | `ctrl+o` | Open the page in the browser |
@@ -172,12 +196,13 @@ Edits are guarded by the page's version: if someone changed the page after you o
 |---|---|
 | `:boards` / `:b` | Board switcher |
 | `:pats` / `:p` | PAT manager |
-| `:config` / `:c` | Open config in `$EDITOR` |
+| `:config` / `:c` | Open config in `$EDITOR`, reloaded when the editor exits |
 | `:settings dir <path>` | Set the board's task directory |
 | `:adocolumns [board]` | Sync lanes from an Azure DevOps Kanban board |
 | `:wiki` / `:w [url]` | Wiki mode; with a URL, add that wiki page |
 | `:move` / `:m` | Move task to another board |
 | `:clear` | Archive all tasks in the lane |
+| `:prlinks` | Copy the card's linked PRs (Azure DevOps) |
 | `:logs` / `:l` | Log viewer |
 | `:help` / `:h` | Help |
 | `:quit` / `:q` | Quit |
