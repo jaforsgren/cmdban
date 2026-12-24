@@ -65,7 +65,7 @@ func TestStatusLineMarksAutoRefresh(t *testing.T) {
 	m, _ := newVisualModel(t, "one")
 	m.config.AutoRefreshEnabled = true
 
-	if footer := plainFooter(m); !strings.Contains(footer, "· live") {
+	if footer := plainFooter(m); !strings.Contains(footer, "· auto-refresh") {
 		t.Fatalf("footer = %q, want the auto-refresh marker", footer)
 	}
 }

@@ -223,5 +223,5 @@ func (m Model) buildWikiContextInfo() []string {
 			)
 		}
 	}
-	return append(lines, syncedLineFor(m.wiki.lastSync, m.wiki.watch))
+	return append(lines, syncedLineFor(m.wiki.lastSync, m.wiki.watch, m.config.AutoRefreshInterval()))
 }

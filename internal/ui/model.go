@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -329,7 +328,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case autoRefreshTickMsg:
+	case kit.AutoRefreshTickMsg:
 		return m.handleAutoRefreshTick(msg)
 
 	case statusClockMsg:
@@ -1221,19 +1220,20 @@ func (m Model) copyTaskTitle() (tea.Model, tea.Cmd) {
 	if t == nil {
 		return m, nil
 	}
-	return m.copyToClipboard(t.Title, "Copied "+t.Title)
+	return m.copyToClipboard(t.Title, t.Title)
 }
 
 func (m Model) copyURL(url string) (tea.Model, tea.Cmd) {
-	return m.copyToClipboard(url, "Copied "+url)
+	return m.copyToClipboard(url, url)
 }
 
-func (m Model) copyToClipboard(text, successMessage string) (tea.Model, tea.Cmd) {
-	if err := writeClipboard(text); err != nil {
+// copyToClipboard reports "Copied <what>" once the text is on the clipboard, or why it is not.
+func (m Model) copyToClipboard(text, what string) (tea.Model, tea.Cmd) {
+	if err := kit.CopyToClipboard(text); err != nil {
 		statusCmd := m.setError("Failed to copy to clipboard", err)
 		return m, statusCmd
 	}
-	statusCmd := m.setStatus(successMessage)
+	statusCmd := m.setStatus(kit.CopiedMessage(what))
 	return m, statusCmd
 }
 
@@ -1274,9 +1274,6 @@ func (m Model) taskURL(t *task.Task) (string, bool) {
 	}
 	return match, true
 }
-
-// writeClipboard is swapped out in tests so they don't touch the clipboard.
-var writeClipboard = clipboard.WriteAll
 
 func (m Model) openConfigInEditor() tea.Cmd {
 	c := kit.EditorCommand(m.config.ConfigPath())

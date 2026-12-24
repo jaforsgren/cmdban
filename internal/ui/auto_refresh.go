@@ -2,17 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
-
-// autoRefreshTickMsg carries the generation it was scheduled under, so ticks
-// from a loop that was toggled off (or restarted) are dropped instead of
-// running a second loop alongside the new one.
-type autoRefreshTickMsg struct {
-	generation int
-}
 
 // toggleAutoRefresh turns auto-refresh on or off and saves the choice for the next start; a
 // failed save is reported but the toggle still applies to this session.
@@ -36,14 +29,11 @@ func (m Model) toggleAutoRefresh() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) scheduleAutoRefresh() tea.Cmd {
-	generation := m.autoRefreshGeneration
-	return tea.Tick(m.config.AutoRefreshInterval(), func(time.Time) tea.Msg {
-		return autoRefreshTickMsg{generation: generation}
-	})
+	return kit.AutoRefreshTick(m.autoRefreshGeneration, m.config.AutoRefreshInterval())
 }
 
-func (m Model) handleAutoRefreshTick(msg autoRefreshTickMsg) (tea.Model, tea.Cmd) {
-	if !m.config.AutoRefreshEnabled || msg.generation != m.autoRefreshGeneration {
+func (m Model) handleAutoRefreshTick(msg kit.AutoRefreshTickMsg) (tea.Model, tea.Cmd) {
+	if !m.config.AutoRefreshEnabled || msg.Generation != m.autoRefreshGeneration {
 		return m, nil
 	}
 	return m, tea.Batch(m.loadTasksInBackground(), m.scheduleAutoRefresh())

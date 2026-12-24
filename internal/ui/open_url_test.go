@@ -80,12 +80,12 @@ func TestCtrlOOpensSelectedADOCard(t *testing.T) {
 func stubClipboard(t *testing.T) *[]string {
 	t.Helper()
 	var copied []string
-	original := writeClipboard
-	writeClipboard = func(text string) error {
+	original := kit.CopyToClipboard
+	kit.CopyToClipboard = func(text string) error {
 		copied = append(copied, text)
 		return nil
 	}
-	t.Cleanup(func() { writeClipboard = original })
+	t.Cleanup(func() { kit.CopyToClipboard = original })
 	return &copied
 }
 

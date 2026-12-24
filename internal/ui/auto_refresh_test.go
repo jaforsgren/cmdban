@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 func TestAutoRefreshIsOffByDefaultAndRToggles(t *testing.T) {
@@ -26,31 +28,32 @@ func TestAutoRefreshIsOffByDefaultAndRToggles(t *testing.T) {
 func TestAutoRefreshTickSyncsOnlyForCurrentLoop(t *testing.T) {
 	m := pressKey(t, adoTestModel(t, adoTestConfig()), "R")
 
-	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration}); cmd == nil {
+	if _, cmd := m.Update(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration}); cmd == nil {
 		t.Fatal("current tick returned no command, want a sync and the next tick")
 	}
-	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration - 1}); cmd != nil {
+	if _, cmd := m.Update(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration - 1}); cmd != nil {
 		t.Fatal("stale tick returned a command, want it dropped")
 	}
 
 	m = pressKey(t, m, "R")
-	if _, cmd := m.Update(autoRefreshTickMsg{generation: m.autoRefreshGeneration}); cmd != nil {
+	if _, cmd := m.Update(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration}); cmd != nil {
 		t.Fatal("tick after turning auto-refresh off returned a command, want none")
 	}
 }
 
 func TestSyncedLineMarksAutoRefresh(t *testing.T) {
 	m := adoTestModel(t, adoTestConfig())
-	if strings.Contains(m.syncedLine(), "live") {
+	if strings.Contains(m.syncedLine(), kit.AutoRefreshLabel) {
 		t.Fatal("synced line mentions auto-refresh while off")
 	}
 
 	m.config.AutoRefreshEnabled = true
 	line := m.syncedLine()
-	if !strings.Contains(line, "Synced:") || !strings.Contains(line, "live") {
-		t.Fatalf("synced line = %q, want it marked live", line)
+	want := kit.AutoRefreshLabel + ": " + kit.AutoRefreshState(true, m.config.AutoRefreshInterval())
+	if !strings.Contains(line, "Synced:") || !strings.Contains(line, want) {
+		t.Fatalf("synced line = %q, want it marked %q", line, want)
 	}
-	if !strings.Contains(m.renderTopBar(), "· live") {
+	if !strings.Contains(m.renderTopBar(), want) {
 		t.Fatal("topbar does not show the auto-refresh marker")
 	}
 }

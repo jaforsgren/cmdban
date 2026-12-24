@@ -164,16 +164,19 @@ func (m Model) laneModeDescription(ado *config.AzureDevOpsConfig) string {
 	return label
 }
 
-// syncedLine turns a dull red while auto-refresh is on.
 func (m Model) syncedLine() string {
-	return syncedLineFor(m.lastSyncTime, m.config.AutoRefreshEnabled)
+	return syncedLineFor(m.lastSyncTime, m.config.AutoRefreshEnabled, m.config.AutoRefreshInterval())
 }
 
-func syncedLineFor(lastSync time.Time, live bool) string {
-	if live {
-		return "🔄 " + topBarAutoRefreshStyle.Render("Synced: "+describeSync(lastSync)+" · live")
+// syncedLineFor turns a dull red and carries the shared auto-refresh indicator while refreshing
+// is on.
+func syncedLineFor(lastSync time.Time, refreshing bool, interval time.Duration) string {
+	synced := describeSync(lastSync)
+	if !refreshing {
+		return topBarLine(kit.AutoRefreshOnIcon, "Synced", topBarValueStyle.Render(synced))
 	}
-	return topBarLine("🔄", "Synced", topBarValueStyle.Render(describeSync(lastSync)))
+	indicator := kit.AutoRefreshLabel + ": " + kit.AutoRefreshState(true, interval)
+	return kit.AutoRefreshOnIcon + " " + topBarAutoRefreshStyle.Render("Synced: "+synced+" · "+indicator)
 }
 
 func describeSync(lastSync time.Time) string {

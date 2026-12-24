@@ -104,7 +104,7 @@ func (m Model) handlePRLinksLoaded(msg prLinksLoadedMsg) (tea.Model, tea.Cmd) {
 		statusCmd := m.setStatus("No PRs linked to this work item")
 		return m, statusCmd
 	}
-	return m.copyToClipboard(formatPRLinks(msg.cardTitle, msg.links), fmt.Sprintf("Copied %d linked PRs", len(msg.links)))
+	return m.copyToClipboard(formatPRLinks(msg.cardTitle, msg.links), fmt.Sprintf("%d linked PRs", len(msg.links)))
 }
 
 func formatPRLinks(cardTitle string, links []azuredevops.PullRequestLink) string {

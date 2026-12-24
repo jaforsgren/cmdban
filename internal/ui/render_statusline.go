@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
@@ -83,7 +84,7 @@ func (m Model) statusLineSegments() []string {
 func statusLineSyncSegment(lastSync time.Time, live bool) string {
 	description := "synced " + describeSync(lastSync)
 	if live {
-		return statusLineLiveStyle.Render(description + " · live")
+		return statusLineLiveStyle.Render(description + " · " + strings.ToLower(kit.AutoRefreshLabel))
 	}
 	return statusLineSegmentStyle.Render(description)
 }
