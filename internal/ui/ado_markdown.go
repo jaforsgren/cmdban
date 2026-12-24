@@ -9,6 +9,8 @@ import (
 
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/task"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const markdownNone = "_None._"
@@ -50,7 +52,7 @@ func (m Model) openADOMarkdown() (tea.Model, tea.Cmd) {
 
 func (m Model) handleADOMarkdownReady(msg adoMarkdownReadyMsg) (tea.Model, tea.Cmd) {
 	m.message = ""
-	return m, tea.ExecProcess(editorCommand(msg.path), func(err error) tea.Msg {
+	return m, tea.ExecProcess(kit.EditorCommand(msg.path), func(err error) tea.Msg {
 		return adoMarkdownClosedMsg{path: msg.path, execErr: err}
 	})
 }

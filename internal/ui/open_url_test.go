@@ -6,17 +6,19 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jaforsgren/cmdban/internal/task"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 func stubBrowser(t *testing.T) *[]string {
 	t.Helper()
 	var opened []string
-	original := openInBrowser
-	openInBrowser = func(url string) error {
+	original := kit.OpenURL
+	kit.OpenURL = func(url string) error {
 		opened = append(opened, url)
 		return nil
 	}
-	t.Cleanup(func() { openInBrowser = original })
+	t.Cleanup(func() { kit.OpenURL = original })
 	return &opened
 }
 

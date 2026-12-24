@@ -240,7 +240,7 @@ func TestHelpListsShortcutsAndCommandsAndScrollIsClamped(t *testing.T) {
 		t.Fatalf("mode = %v, want ViewHelp", m.state)
 	}
 
-	help := m.renderHelp()
+	help := strings.Join(m.helpContentLines(), "\n")
 	for _, want := range []string{"Board", "Commands", ":adocolumns", "ctrl+n"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help missing %q", want)

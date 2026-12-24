@@ -13,6 +13,8 @@ import (
 
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/config"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
@@ -600,7 +602,7 @@ func (m Model) editWikiPage() (tea.Model, tea.Cmd) {
 
 func (m Model) handleWikiEditReady(msg wikiEditReadyMsg) (tea.Model, tea.Cmd) {
 	m.message = ""
-	return m, tea.ExecProcess(editorCommand(msg.edit.tempPath), func(err error) tea.Msg {
+	return m, tea.ExecProcess(kit.EditorCommand(msg.edit.tempPath), func(err error) tea.Msg {
 		return wikiEditorFinishedMsg{edit: msg.edit, execErr: err}
 	})
 }

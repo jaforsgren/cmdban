@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"os"
-	"os/exec"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -28,6 +26,8 @@ import (
 	"github.com/jaforsgren/cmdban/internal/mentioncache"
 	"github.com/jaforsgren/cmdban/internal/pat"
 	"github.com/jaforsgren/cmdban/internal/task"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
@@ -1079,25 +1079,12 @@ func (m Model) clearLane() (tea.Model, tea.Cmd) {
 	}
 }
 
-const defaultEditor = "nvim"
-
-func editorCommand(filePath string) *exec.Cmd {
-	return exec.Command(editorName(), filePath)
-}
-
-func editorName() string {
-	if editor := os.Getenv("EDITOR"); editor != "" {
-		return editor
-	}
-	return defaultEditor
-}
-
 func (m Model) openInEditor(filePath string) tea.Cmd {
 	contentBefore, readErr := os.ReadFile(filePath)
 	if readErr != nil {
 		contentBefore = nil
 	}
-	c := editorCommand(filePath)
+	c := kit.EditorCommand(filePath)
 	return tea.ExecProcess(c, func(err error) tea.Msg {
 		return editorFinishedMsg{filePath: filePath, contentBefore: contentBefore}
 	})
@@ -1114,7 +1101,7 @@ func (m Model) openADOEditor(t *task.Task) (tea.Model, tea.Cmd) {
 		return m, statusCmd
 	}
 
-	c := editorCommand(tmpPath)
+	c := kit.EditorCommand(tmpPath)
 	return m, tea.ExecProcess(c, func(err error) tea.Msg {
 		return adoEditorFinishedMsg{tempPath: tmpPath, task: t, execErr: err}
 	})
@@ -1240,7 +1227,7 @@ func (m Model) openBoardURL() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) openURL(url string) (tea.Model, tea.Cmd) {
-	if err := openInBrowser(url); err != nil {
+	if err := kit.OpenURL(url); err != nil {
 		statusCmd := m.setError("Failed to open URL", err)
 		return m, statusCmd
 	}
@@ -1268,27 +1255,11 @@ func (m Model) taskURL(t *task.Task) (string, bool) {
 	return match, true
 }
 
-// openInBrowser is swapped out in tests so they don't launch a browser.
-var openInBrowser = openURLInBrowser
-
 // writeClipboard is swapped out in tests so they don't touch the clipboard.
 var writeClipboard = clipboard.WriteAll
 
-func openURLInBrowser(url string) error {
-	var c *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		c = exec.Command("open", url)
-	case "windows":
-		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		c = exec.Command("xdg-open", url)
-	}
-	return c.Start()
-}
-
 func (m Model) openConfigInEditor() tea.Cmd {
-	c := editorCommand(m.config.ConfigPath())
+	c := kit.EditorCommand(m.config.ConfigPath())
 	return tea.ExecProcess(c, func(err error) tea.Msg {
 		return configEditorFinishedMsg{}
 	})

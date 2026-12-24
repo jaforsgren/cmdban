@@ -5,13 +5,15 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
-// Fixed rows under the content, shared with LGTMFaster and postOffice: the command bar for
-// prompts, then the status bar (status line and help line). topBarHeight is in render_topbar.go.
+// The rows under the content (kit.CommandBarHeight, kit.StatusBarHeight) are shared with
+// LGTMFaster and postOffice; topBarHeight is in render_topbar.go.
 const (
-	commandBarHeight = 1
-	statusBarHeight  = 2
+	// minContentHeight is above kit.MinContentHeight: the lanes and detail panes subtract their
+	// borders and padding from it.
 	minContentHeight = 5
 	truncationTail   = "…"
 )
@@ -23,7 +25,7 @@ var (
 
 // contentHeight is the rows between the top bar and the command and status bars.
 func (m Model) contentHeight() int {
-	return max(m.height-m.visibleTopBarHeight()-commandBarHeight-statusBarHeight, minContentHeight)
+	return max(kit.ContentHeight(m.height, m.visibleTopBarHeight()), minContentHeight)
 }
 
 // View stacks the top bar, the content fitted to exactly contentHeight rows, the command bar and
@@ -38,8 +40,8 @@ func (m Model) View() string {
 	}
 	sections := []string{
 		fitBlock(content, m.width, m.contentHeight()),
-		fitBlock(m.renderCommandBar(), m.width, commandBarHeight),
-		fitBlock(m.renderStatusBar(), m.width, statusBarHeight),
+		fitBlock(m.renderCommandBar(), m.width, kit.CommandBarHeight),
+		fitBlock(m.renderStatusBar(), m.width, kit.StatusBarHeight),
 	}
 	if !m.config.TopBarHidden {
 		sections = append([]string{fitBlock(m.renderTopBar(), m.width, topBarHeight)}, sections...)

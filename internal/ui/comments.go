@@ -13,6 +13,8 @@ import (
 
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/task"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
@@ -165,7 +167,7 @@ func (m Model) launchCommentEditor(workItemID int, users []azuredevops.IdentityR
 		return m, statusCmd
 	}
 
-	return m, tea.ExecProcess(session.command(editorName()), func(err error) tea.Msg {
+	return m, tea.ExecProcess(session.command(kit.EditorBin()), func(err error) tea.Msg {
 		return commentEditorFinishedMsg{
 			tempDir:      session.dir,
 			commentPath:  session.commentPath,

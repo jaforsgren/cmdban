@@ -8,6 +8,8 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
@@ -139,7 +141,7 @@ func (m Model) fitHelpColumns(blocks []string) [][]string {
 func helpColumnsWidth(columns [][]string) int {
 	width := helpColumnGap * (len(columns) - 1)
 	for _, column := range columns {
-		width += columnWidth(column)
+		width += kit.ColumnWidth(column)
 	}
 	return width
 }

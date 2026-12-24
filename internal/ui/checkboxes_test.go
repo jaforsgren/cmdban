@@ -174,7 +174,7 @@ func TestTopBarLeadsWithCheckboxSaveOnADOScreens(t *testing.T) {
 		if got := m.contextualShortcuts()[0].key; got != checkboxSaveKey {
 			t.Errorf("mode %v: first shortcut = %q, want %q", mode, got, checkboxSaveKey)
 		}
-		if !strings.Contains(strings.Join(m.buildShortcutsDisplay(testWidth), "\n"), checkboxSaveKey) {
+		if !strings.Contains(m.renderTopBar(), checkboxSaveKey) {
 			t.Errorf("mode %v: topbar does not show %s", mode, checkboxSaveKey)
 		}
 	}

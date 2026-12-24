@@ -11,37 +11,29 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jaforsgren/cmdban/internal/config"
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 const (
 	topBarSectionRows   = 7 // rows under each section heading
-	topBarTitleRows     = 1
-	topBarHeadingRows   = 1
-	topBarBorderRows    = 1 // the rule under the bar
-	topBarPaddingCols   = 2
 	topBarNameMax       = 30
-	topBarSeparator     = " │ "
-	topBarShortcutsGap  = 3
 	activeMarker        = "● "
 	inactiveMarker      = "○ "
 	topBarNoneLabel     = "none"
 	topBarTitle         = "cmdban"
 	syncedJustNowWindow = time.Second
 
-	// topBarHeight is the rendered height; renderTopBar truncates lines so
+	// typeFilterColumnGap separates the type filter column from the view column.
+	typeFilterColumnGap = 3
+
+	// topBarHeight is the rendered height; kit.TopBar truncates lines so
 	// they never wrap and grow it.
-	topBarHeight = topBarTitleRows + topBarHeadingRows + topBarSectionRows + topBarBorderRows
+	topBarHeight = kit.TopBarChromeRows + topBarSectionRows
 )
 
 var (
-	topBarStyle = lipgloss.NewStyle().
-			Padding(0, 1).
-			BorderStyle(lipgloss.NormalBorder()).
-			BorderBottom(true).
-			BorderForeground(ColorBorder)
 	topBarTitleStyle       = lipgloss.NewStyle().Foreground(ColorAccent).Bold(true)
 	topBarHeadingStyle     = MutedStyle.Bold(true)
-	topBarSeparatorStyle   = lipgloss.NewStyle().Foreground(ColorBorder)
 	topBarLabelStyle       = lipgloss.NewStyle().Foreground(ColorAccent)
 	topBarValueStyle       = lipgloss.NewStyle().Foreground(ColorTopBarValue)
 	topBarDimStyle         = MutedStyle
@@ -73,75 +65,44 @@ type shortcut struct {
 	desc string
 }
 
-// renderTopBar lays the board context, the work item type filter (ADO only)
-// and the current mode's shortcuts out as headed sections divided by
-// vertical rules.
+// topBar lays the board context, the work item type filter (ADO only) and the current view's
+// shortcuts out with the shared kit layout.
+var topBar = kit.TopBar{
+	SectionRows: topBarSectionRows,
+	Styles: kit.TopBarStyles{
+		Bar:                 lipgloss.NewStyle(),
+		Title:               lipgloss.NewStyle(),
+		Heading:             topBarHeadingStyle,
+		Separator:           lipgloss.NewStyle().Foreground(ColorBorder),
+		ShortcutKey:         topBarKeyStyle,
+		ShortcutDescription: topBarDimStyle,
+	},
+}
+
 func (m Model) renderTopBar() string {
-	sections := [][]string{
-		topBarSection("CONTEXT", m.buildContextInfo()),
-		topBarSection("RECENT", m.buildRecentBoardsSection()),
+	sections := []kit.TopBarSection{
+		{Heading: "CONTEXT", Lines: m.buildContextInfo()},
+		{Heading: "RECENT", Lines: m.buildRecentBoardsSection()},
 	}
 	if isWikiMode(m.state) {
 		// Wiki mode stands apart from the boards, so their context and
 		// recent list stay out of it.
-		sections = [][]string{topBarSection("CONTEXT", m.buildWikiContextInfo())}
+		sections = []kit.TopBarSection{{Heading: "CONTEXT", Lines: m.buildWikiContextInfo()}}
 	} else if m.config.IsADOBoard() {
-		sections = append(sections, topBarSection("FILTERS", m.buildFilterSection()))
+		sections = append(sections, kit.TopBarSection{Heading: "FILTERS", Lines: m.buildFilterSection()})
 	}
-	used := topBarPaddingCols
-	for _, section := range sections {
-		used += columnWidth(section) + lipgloss.Width(topBarSeparator)
-	}
-	sections = append(sections, topBarSection("SHORTCUTS", m.buildShortcutsDisplay(m.width-used)))
-
-	title := topBarTitleStyle.Render(topBarTitle) + "  " + topBarDimStyle.Render(m.modeName())
-	lines := strings.Split(title+"\n"+joinTopBarSections(sections), "\n")
-	for i := range lines {
-		lines[i] = ansi.Truncate(lines[i], max(m.width-topBarPaddingCols, 0), "")
-	}
-	for len(lines) < topBarTitleRows+topBarHeadingRows+topBarSectionRows {
-		lines = append(lines, "")
-	}
-	return topBarStyle.Width(m.width).Render(strings.Join(lines, "\n"))
+	bar := topBar
+	bar.Title = topBarTitleStyle.Render(topBarTitle) + "  " + topBarDimStyle.Render(m.modeName())
+	return bar.Render(m.width, sections, m.topBarShortcuts())
 }
 
-func topBarSection(heading string, lines []string) []string {
-	return append([]string{topBarHeadingStyle.Render(heading)}, lines...)
-}
-
-func columnWidth(lines []string) int {
-	widest := 0
-	for _, line := range lines {
-		widest = max(widest, lipgloss.Width(line))
+func (m Model) topBarShortcuts() []kit.Shortcut {
+	shortcuts := m.contextualShortcuts()
+	converted := make([]kit.Shortcut, len(shortcuts))
+	for i, sc := range shortcuts {
+		converted[i] = kit.Shortcut{Key: sc.key, Description: sc.desc}
 	}
-	return widest
-}
-
-// joinTopBarSections pads every section to its widest line and puts a
-// vertical rule between them on every row.
-func joinTopBarSections(sections [][]string) string {
-	rows := 0
-	for _, section := range sections {
-		rows = max(rows, len(section))
-	}
-
-	separator := topBarSeparatorStyle.Render(topBarSeparator)
-	lines := make([]string, rows)
-	for i := range lines {
-		var cells []string
-		for s, section := range sections {
-			cell := ""
-			if i < len(section) {
-				cell = section[i]
-			}
-			if s < len(sections)-1 {
-				cell += strings.Repeat(" ", columnWidth(section)-lipgloss.Width(cell))
-			}
-			cells = append(cells, cell)
-		}
-		lines[i] = strings.TrimRight(strings.Join(cells, separator), " ")
-	}
-	return strings.Join(lines, "\n")
+	return converted
 }
 
 func truncateName(name string) string {
@@ -325,7 +286,7 @@ func (m Model) buildFilterSection() []string {
 	if len(shown) < len(types) {
 		viewColumn = append(viewColumn, topBarDimStyle.Render(fmt.Sprintf("+%d more", len(types)-len(shown))))
 	}
-	return sideBySide([][]string{typeColumn, viewColumn}, topBarShortcutsGap)
+	return sideBySide([][]string{typeColumn, viewColumn}, typeFilterColumnGap)
 }
 
 func (m Model) typeFilterLine(index int, glyphs, label string, active bool) string {
@@ -337,32 +298,6 @@ func (m Model) typeFilterLine(index int, glyphs, label string, active bool) stri
 		return keyLabel + " " + topBarActiveStyle.Render(typeFilterActiveMarker) + glyphs + topBarActiveStyle.Render(label)
 	}
 	return keyLabel + " " + typeFilterInactiveMarker + glyphs + topBarValueStyle.Render(label)
-}
-
-// buildShortcutsDisplay flows the mode's shortcuts into as many columns of
-// topBarSectionRows as fit in width, dropping the ones that don't fit.
-func (m Model) buildShortcutsDisplay(width int) []string {
-	shortcuts := m.contextualShortcuts()
-	formatted := make([]string, len(shortcuts))
-	for i, sc := range shortcuts {
-		formatted[i] = topBarKeyStyle.Render("<"+sc.key+">") + " " + topBarDimStyle.Render(sc.desc)
-	}
-
-	var columns [][]string
-	used := 0
-	for start := 0; start < len(formatted); start += topBarSectionRows {
-		column := formatted[start:min(start+topBarSectionRows, len(formatted))]
-		gap := 0
-		if start > 0 {
-			gap = topBarShortcutsGap
-		}
-		if used+gap+columnWidth(column) > width {
-			break
-		}
-		columns = append(columns, column)
-		used += gap + columnWidth(column)
-	}
-	return sideBySide(columns, topBarShortcutsGap)
 }
 
 // sideBySide joins columns of lines into rows, padding each column to its
@@ -380,7 +315,7 @@ func sideBySide(columns [][]string, gap int) []string {
 			}
 			rows[i] += strings.Repeat(" ", max(used-lipgloss.Width(rows[i]), 0)) + line
 		}
-		used += columnWidth(column)
+		used += kit.ColumnWidth(column)
 	}
 	return rows
 }

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jaforsgren/cmdban/internal/ui/kit"
 )
 
 var layoutTestSizes = []struct{ width, height int }{{testModelWidth, testModelHeight}, {100, 30}}
@@ -44,11 +46,11 @@ func TestViewFillsTerminalInEveryState(t *testing.T) {
 
 func TestContentHeightLeavesRoomForTheFixedBars(t *testing.T) {
 	m := newTestModel(t)
-	if got, want := m.contentHeight(), testModelHeight-topBarHeight-commandBarHeight-statusBarHeight; got != want {
+	if got, want := m.contentHeight(), testModelHeight-topBarHeight-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
 		t.Fatalf("contentHeight() = %d, want %d", got, want)
 	}
 	m.config.TopBarHidden = true
-	if got, want := m.contentHeight(), testModelHeight-commandBarHeight-statusBarHeight; got != want {
+	if got, want := m.contentHeight(), testModelHeight-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
 		t.Fatalf("contentHeight() with the top bar hidden = %d, want %d", got, want)
 	}
 }
