@@ -46,7 +46,7 @@ func TestViewFillsTerminalInEveryState(t *testing.T) {
 
 func TestContentHeightLeavesRoomForTheFixedBars(t *testing.T) {
 	m := newTestModel(t)
-	if got, want := m.contentHeight(), testModelHeight-topBarHeight-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
+	if got, want := m.contentHeight(), testModelHeight-m.topBarHeight()-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
 		t.Fatalf("contentHeight() = %d, want %d", got, want)
 	}
 	m.config.TopBarHidden = true

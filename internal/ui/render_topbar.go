@@ -15,20 +15,19 @@ import (
 )
 
 const (
-	topBarSectionRows   = 7 // rows under each section heading
-	topBarNameMax       = 30
-	activeMarker        = "● "
-	inactiveMarker      = "○ "
-	topBarNoneLabel     = "none"
-	topBarTitle         = "cmdban"
-	syncedJustNowWindow = time.Second
+	topBarSectionRows = 7 // rows under each section heading
+	// topBarMaxShortcutRows is how tall the shortcuts may grow the top bar when they don't fit
+	// side by side.
+	topBarMaxShortcutRows = 10
+	topBarNameMax         = 30
+	activeMarker          = "● "
+	inactiveMarker        = "○ "
+	topBarNoneLabel       = "none"
+	topBarTitle           = "cmdban"
+	syncedJustNowWindow   = time.Second
 
 	// typeFilterColumnGap separates the type filter column from the view column.
 	typeFilterColumnGap = 3
-
-	// topBarHeight is the rendered height; kit.TopBar truncates lines so
-	// they never wrap and grow it.
-	topBarHeight = kit.TopBarChromeRows + topBarSectionRows
 )
 
 var (
@@ -46,7 +45,7 @@ func (m Model) visibleTopBarHeight() int {
 	if m.config.TopBarHidden {
 		return 0
 	}
-	return topBarHeight
+	return m.topBarHeight()
 }
 
 // toggleTopBar shows or hides the topbar, remembering the choice in the
@@ -68,7 +67,8 @@ type shortcut struct {
 // topBar lays the board context, the work item type filter (ADO only) and the current view's
 // shortcuts out with the shared kit layout.
 var topBar = kit.TopBar{
-	SectionRows: topBarSectionRows,
+	SectionRows:     topBarSectionRows,
+	MaxShortcutRows: topBarMaxShortcutRows,
 	Styles: kit.TopBarStyles{
 		Bar:                 lipgloss.NewStyle(),
 		Title:               lipgloss.NewStyle(),
@@ -80,6 +80,18 @@ var topBar = kit.TopBar{
 }
 
 func (m Model) renderTopBar() string {
+	bar, sections := m.topBarLayout()
+	return bar.Render(m.width, sections, m.topBarShortcuts())
+}
+
+// topBarHeight is the rendered height, which grows while the view's shortcuts don't fit side by
+// side; kit.TopBar truncates lines so they never wrap and grow it further.
+func (m Model) topBarHeight() int {
+	bar, sections := m.topBarLayout()
+	return bar.Height(m.width, sections, m.topBarShortcuts())
+}
+
+func (m Model) topBarLayout() (kit.TopBar, []kit.TopBarSection) {
 	sections := []kit.TopBarSection{
 		{Heading: "CONTEXT", Lines: m.buildContextInfo()},
 		{Heading: "RECENT", Lines: m.buildRecentBoardsSection()},
@@ -93,7 +105,7 @@ func (m Model) renderTopBar() string {
 	}
 	bar := topBar
 	bar.Title = topBarTitleStyle.Render(topBarTitle) + "  " + topBarDimStyle.Render(m.modeName())
-	return bar.Render(m.width, sections, m.topBarShortcuts())
+	return bar, sections
 }
 
 func (m Model) topBarShortcuts() []kit.Shortcut {

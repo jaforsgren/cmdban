@@ -44,7 +44,7 @@ func (m Model) View() string {
 		fitBlock(m.renderStatusBar(), m.width, kit.StatusBarHeight),
 	}
 	if !m.config.TopBarHidden {
-		sections = append([]string{fitBlock(m.renderTopBar(), m.width, topBarHeight)}, sections...)
+		sections = append([]string{fitBlock(m.renderTopBar(), m.width, m.topBarHeight())}, sections...)
 	}
 	return strings.Join(sections, "\n")
 }

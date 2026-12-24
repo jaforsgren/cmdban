@@ -199,8 +199,8 @@ func TestTopBarKeepsFixedHeightAndShowsSections(t *testing.T) {
 
 	bar := m.renderTopBar()
 
-	if got := lipgloss.Height(bar); got != topBarHeight {
-		t.Fatalf("topbar height = %d, want %d", got, topBarHeight)
+	if got := lipgloss.Height(bar); got != m.topBarHeight() {
+		t.Fatalf("topbar height = %d, want %d", got, m.topBarHeight())
 	}
 	for _, want := range []string{"CONTEXT", "RECENT", "FILTERS", "SHORTCUTS", "<1>", "User Story", "Stories"} {
 		if !strings.Contains(bar, want) {
