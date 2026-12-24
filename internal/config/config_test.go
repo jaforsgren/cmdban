@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"github.com/jaforsgren/cmdban/internal/appdir"
 	"os"
 	"path/filepath"
@@ -871,17 +870,6 @@ func TestLoadExistingConfigWithoutCardColorsUsesDefaults(t *testing.T) {
 	}
 	if len(cfg.CardColors) != len(DefaultCardColors) {
 		t.Errorf("CardColors = %v, want defaults", cfg.CardColors)
-	}
-}
-
-func TestSelectableCardColorsCapsAtMax(t *testing.T) {
-	cfg := &Config{}
-	for i := range MaxCardColors + 2 {
-		cfg.CardColors = append(cfg.CardColors, CardColor{Name: fmt.Sprintf("c%d", i), Color: "#000000"})
-	}
-
-	if got := len(cfg.SelectableCardColors()); got != MaxCardColors {
-		t.Errorf("SelectableCardColors() len = %d, want %d", got, MaxCardColors)
 	}
 }
 

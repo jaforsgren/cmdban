@@ -21,6 +21,7 @@ const (
 	keyHalfPageUp     = "ctrl+u"
 	keyHalfPageDown   = "ctrl+d"
 	keyCommandMode    = ":"
+	keyColorPrefix    = "C"
 )
 
 // cmdban's own keys.
