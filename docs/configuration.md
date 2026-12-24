@@ -92,6 +92,7 @@ wikis:
 | `~/.cmdban/comment-reads.yaml` | Which Azure DevOps comments you have seen |
 | `~/.cmdban/mention-users.yaml` | Each Azure DevOps organization's users, for `@` mentions in comments (refetched after a day) |
 | `~/.cmdban/checkbox-drafts.yaml` | Checkbox toggles on work items not yet saved to Azure DevOps |
+| `~/.cmdban/session.json` | The view, selected card per board and top bar state (see [Session](#session)) |
 
 All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On start cmdban moves the files older versions kept in `$HOME` (`~/.cmdban.yaml`, `~/.cmdban-pats.yaml`, `~/.cmdban-comment-reads.yaml`, `~/.cmdban-mention-users.yaml`, `~/.cmdban-checkbox-drafts.yaml`) into it, once, and logs each move (`:logs`). A file is skipped when its new name already exists. Symlinked files (for example into a dotfiles repository) are moved as links, still pointing at the same target, and saving through them updates the target and keeps the link. `~/.cmdban` itself may be a symlink to a directory.
 
