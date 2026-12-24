@@ -100,13 +100,13 @@ func Load() (*Config, error) {
 		cfg.IgnoreFiles = DefaultIgnoreFiles
 	}
 
-	if cfg.CardColors == nil {
-		cfg.CardColors = DefaultCardColors
-	}
-
 	migrated, err := cfg.migrateLegacyKeys(data)
 	if err != nil {
 		return nil, err
+	}
+
+	if cfg.CardColors == nil {
+		cfg.CardColors = DefaultCardColors
 	}
 	if migrated {
 		if err := cfg.Save(); err != nil {

@@ -27,7 +27,7 @@ The reconnect handler fails after idle timeout.
 | `@order` | Position within the column |
 | `@marked` | Flag the card |
 | `@separator` | Draw the card as a divider line in its lane, labelled with its title if it has one |
-| `@color` | Name of a `card_colors` preset colouring the card's ◆ (see [configuration](configuration.md)) |
+| `@color` | Name of a `colors` preset colouring the card's ◆ (see [configuration](configuration.md)) |
 | `@tags` | Comma-separated tags |
 
 Any other `@key value` line or bare `@flag` (like `@due` above) is kept as-is when cmdban rewrites the file, so metadata added by hand or by a newer cmdban is never lost. Files are written atomically (temp file, fsync, rename).

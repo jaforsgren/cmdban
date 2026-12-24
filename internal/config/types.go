@@ -202,7 +202,7 @@ type Config struct {
 	RecentBoards []string `yaml:"recent_boards,omitempty"`
 	// CardColors are picked by position with the card colour chord, so only
 	// the first kit.MaxColorPresets are reachable.
-	CardColors []CardColor `yaml:"card_colors,omitempty"`
+	CardColors []CardColor `yaml:"colors,omitempty"`
 	// AutoRefreshEnabled keeps auto-refresh (R) on across restarts.
 	AutoRefreshEnabled bool `yaml:"auto_refresh_enabled,omitempty"`
 	// AutoRefreshSeconds is how often auto-refresh re-syncs; 0 means the

@@ -29,7 +29,7 @@ auto_refresh_seconds: 30
 top_bar_hidden: false
 ignore_files:
   - CLAUDE.md
-card_colors:
+colors:
   - name: blue
     color: "#6c9bd2"
   - name: red
@@ -57,7 +57,7 @@ card_colors:
 
 Older versions used `live_reload_seconds` and `hide_topbar`; they are renamed in the file the first time cmdban loads it.
 | `ignore_files` | Markdown files in a board directory that aren't tasks |
-| `card_colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
+| `colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
 
 Default columns: `today`, `tomorrow`, `backlog`, `done`.
 

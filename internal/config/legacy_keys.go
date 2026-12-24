@@ -7,6 +7,8 @@ import "gopkg.in/yaml.v3"
 type legacyKeys struct {
 	LiveReloadSeconds *int  `yaml:"live_reload_seconds"`
 	HideTopBar        *bool `yaml:"hide_topbar"`
+	// CardColors took the name every app uses for its colour presets.
+	CardColors []CardColor `yaml:"card_colors"`
 }
 
 // migrateLegacyKeys applies the legacy keys found in data to c, reporting whether any were.
@@ -24,6 +26,12 @@ func (c *Config) migrateLegacyKeys(data []byte) (bool, error) {
 	}
 	if legacy.HideTopBar != nil {
 		c.TopBarHidden = c.TopBarHidden || *legacy.HideTopBar
+		migrated = true
+	}
+	if legacy.CardColors != nil {
+		if c.CardColors == nil {
+			c.CardColors = legacy.CardColors
+		}
 		migrated = true
 	}
 	return migrated, nil
