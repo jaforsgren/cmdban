@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -389,7 +390,7 @@ func TestWorkItemToTaskSeparatesADOTagsFromTypeAndAssignee(t *testing.T) {
 	cfg := &config.AzureDevOpsConfig{ColumnMap: map[string]string{"today": "Active"}}
 	item := WorkItem{Fields: WorkItemFields{
 		ID: 7, State: "Active", WorkItemType: "Bug",
-		AssignedTo: &IdentityRef{DisplayName: "Jane Doe"},
+		AssignedTo: &adoclient.IdentityRef{DisplayName: "Jane Doe"},
 		Tags:       "api; otel",
 	}}
 

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 )
 
@@ -187,7 +188,7 @@ func (c *Client) UpdateWikiPageContent(wiki, path, content, etag string) error {
 	}
 	updateURL += "&api-version=" + apiVersion
 	_, err = c.send(http.MethodPut, updateURL, "application/json", map[string]string{headerIfMatch: etag}, wikiPageUpdate{Content: content}, nil)
-	var httpErr *HTTPError
+	var httpErr *adoclient.HTTPError
 	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusPreconditionFailed {
 		return ErrWikiPageChanged
 	}
@@ -227,7 +228,7 @@ func UpdateWikiPage(wiki *config.Wiki, pat, path, content, etag string) error {
 
 // WikiPageWebURL is the page's address in the ADO web UI.
 func WikiPageWebURL(wiki *config.Wiki, path string) string {
-	return fmt.Sprintf("%s/%s/%s/%s/%s/%s?%s=%s", defaultHost,
+	return fmt.Sprintf("%s/%s/%s/%s/%s/%s?%s=%s", adoclient.DefaultHost,
 		url.PathEscape(wiki.Org), url.PathEscape(wiki.Project), wikiURLSegment, wikisURLSegment, url.PathEscape(wiki.Wiki),
 		wikiPagePathKey, url.QueryEscape(path))
 }

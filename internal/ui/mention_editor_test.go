@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/applog"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/mentioncache"
 )
 
-var mentionEditorTestUsers = []azuredevops.IdentityRef{
+var mentionEditorTestUsers = []adoclient.IdentityRef{
 	{ID: "11111111-aaaa", DisplayName: "Jane Doe", UniqueName: "jane@contoso.com"},
 	{ID: "22222222-bbbb", DisplayName: "John Smith", UniqueName: "jsmith@contoso.com"},
 }
@@ -38,7 +39,7 @@ func TestCommentEditorSessionInjectsCompletionIntoNeovim(t *testing.T) {
 	if !slices.Contains(cmd.Env, mentionUsersEnv+"="+session.usersPath) {
 		t.Errorf("Env lacks %s pointing at the users file", mentionUsersEnv)
 	}
-	var users []azuredevops.IdentityRef
+	var users []adoclient.IdentityRef
 	data, err := os.ReadFile(session.usersPath)
 	if err != nil || json.Unmarshal(data, &users) != nil || !reflect.DeepEqual(users, mentionEditorTestUsers) {
 		t.Errorf("users file = %s (err %v), want the mention users", data, err)

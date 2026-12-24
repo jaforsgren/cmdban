@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/azuredevops"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
@@ -19,7 +20,7 @@ func testComments(count int) []azuredevops.Comment {
 	for i := range comments {
 		comments[i] = azuredevops.Comment{
 			Text:        strings.Repeat("word ", 30),
-			CreatedBy:   azuredevops.IdentityRef{DisplayName: "Ada"},
+			CreatedBy:   adoclient.IdentityRef{DisplayName: "Ada"},
 			CreatedDate: "2026-11-01T10:00:00Z",
 		}
 	}

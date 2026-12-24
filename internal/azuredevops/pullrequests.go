@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 )
 
@@ -16,14 +17,6 @@ const (
 	pullRequestArtifactPrefix = "vstfs:///Git/PullRequestId/"
 	relationArtifactLink      = "ArtifactLink"
 	pullRequestRefParts       = 3 // project, repository, pull request ID
-
-	commentTypeSystem = "system"
-
-	reviewerVoteApproved                = 10
-	reviewerVoteApprovedWithSuggestions = 5
-	reviewerVoteRejected                = -10
-
-	pullRequestStatusCompleted = "completed"
 
 	// pipelineQueueSlack widens the build search window so a pipeline queued
 	// the instant the PR completed isn't missed by clock skew.
@@ -34,7 +27,6 @@ const (
 	// the most recent across all projects.
 	myPullRequestsPerProject = 20
 	myPullRequestsShown      = 30
-	pullRequestStatusAll     = "all"
 	pullRequestLinkName      = "Pull Request"
 )
 
@@ -66,6 +58,16 @@ type PullRequestSummary struct {
 	Rejections   int
 	CommentCount int
 	Pipelines    []PipelineRun
+}
+
+// MissingClosedDateError is a completed PR whose closed date ADO left out,
+// without which its merge commit's builds can't be searched.
+type MissingClosedDateError struct {
+	PullRequestID int
+}
+
+func (e *MissingClosedDateError) Error() string {
+	return fmt.Sprintf("PR %d has no closed date", e.PullRequestID)
 }
 
 // PullRequestLink is a linked PR's repository and web page.
@@ -109,35 +111,6 @@ func parsePullRequestRefs(relations []WorkItemRelation) []PullRequestRef {
 	return refs
 }
 
-func countReviewerVotes(reviewers []PullRequestReviewer) (approvals, rejections int) {
-	for _, r := range reviewers {
-		switch r.Vote {
-		case reviewerVoteApproved, reviewerVoteApprovedWithSuggestions:
-			approvals++
-		case reviewerVoteRejected:
-			rejections++
-		}
-	}
-	return approvals, rejections
-}
-
-// countPullRequestComments counts the human comments across a PR's threads,
-// skipping system messages (votes, pushes, status changes) and deletions.
-func countPullRequestComments(threads []PullRequestThread) int {
-	count := 0
-	for _, thread := range threads {
-		if thread.IsDeleted {
-			continue
-		}
-		for _, c := range thread.Comments {
-			if c.CommentType != commentTypeSystem && !c.IsDeleted {
-				count++
-			}
-		}
-	}
-	return count
-}
-
 func pipelineRunsForCommit(builds []Build, commitID string) []PipelineRun {
 	var runs []PipelineRun
 	for _, b := range builds {
@@ -162,12 +135,12 @@ func pullRequestArtifactURL(ref PullRequestRef) string {
 }
 
 // linkablePullRequests drops PRs already linked and keeps the newest first.
-func linkablePullRequests(prs []PullRequest, linked []PullRequestRef) []LinkablePullRequest {
+func linkablePullRequests(prs []adoclient.PullRequest, linked []PullRequestRef) []LinkablePullRequest {
 	isLinked := make(map[int]bool, len(linked))
 	for _, ref := range linked {
 		isLinked[ref.ID] = true
 	}
-	slices.SortFunc(prs, func(a, b PullRequest) int { return cmp.Compare(b.PullRequestID, a.PullRequestID) })
+	slices.SortFunc(prs, func(a, b adoclient.PullRequest) int { return cmp.Compare(b.PullRequestID, a.PullRequestID) })
 
 	var linkable []LinkablePullRequest
 	for _, pr := range prs {
@@ -184,19 +157,6 @@ func linkablePullRequests(prs []PullRequest, linked []PullRequestRef) []Linkable
 	return linkable[:min(len(linkable), myPullRequestsShown)]
 }
 
-func pullRequestWebURL(pr PullRequest) string {
-	return fmt.Sprintf("%s/pullrequest/%d", pr.Repository.WebURL, pr.PullRequestID)
-}
-
-func (c *Client) orgProjectURL(projectID string) string {
-	return fmt.Sprintf("https://dev.azure.com/%s/%s", url.PathEscape(c.org), url.PathEscape(projectID))
-}
-
-func (c *Client) pullRequestURL(ref PullRequestRef) string {
-	return fmt.Sprintf("%s/_apis/git/repositories/%s/pullrequests/%d",
-		c.orgProjectURL(ref.ProjectID), url.PathEscape(ref.RepositoryID), ref.ID)
-}
-
 func (c *Client) FetchWorkItemRelations(workItemID int) ([]WorkItemRelation, error) {
 	itemURL := fmt.Sprintf("%s/_apis/wit/workitems/%d?$expand=relations&api-version=%s", c.baseURL(), workItemID, apiVersion)
 	var item WorkItemWithRelations
@@ -206,36 +166,31 @@ func (c *Client) FetchWorkItemRelations(workItemID int) ([]WorkItemRelation, err
 	return item.Relations, nil
 }
 
-func (c *Client) FetchPullRequest(ref PullRequestRef) (PullRequest, error) {
-	var pr PullRequest
-	err := c.get(fmt.Sprintf("%s?api-version=%s", c.pullRequestURL(ref), apiVersion), &pr)
-	return pr, err
+func (c *Client) FetchPullRequest(ref PullRequestRef) (adoclient.PullRequest, error) {
+	return c.ado.GetPullRequest(requestContext(), ref.ProjectID, ref.RepositoryID, ref.ID)
 }
 
-func (c *Client) FetchPullRequestThreads(ref PullRequestRef) ([]PullRequestThread, error) {
-	var resp PullRequestThreadListResponse
-	err := c.get(fmt.Sprintf("%s/threads?api-version=%s", c.pullRequestURL(ref), apiVersion), &resp)
-	return resp.Value, err
+func (c *Client) FetchPullRequestThreads(ref PullRequestRef) ([]adoclient.Thread, error) {
+	return c.ado.ListThreads(requestContext(), ref.ProjectID, ref.RepositoryID, ref.ID)
 }
 
 // FetchMergeCommitBuilds lists the builds of a completed PR's merge commit:
 // builds of the repository's target branch queued since the PR closed,
 // narrowed to the merge commit.
-func (c *Client) FetchMergeCommitBuilds(ref PullRequestRef, pr PullRequest) ([]PipelineRun, error) {
-	closed, err := time.Parse(time.RFC3339, pr.ClosedDate)
-	if err != nil {
-		return nil, fmt.Errorf("parsing PR %d closed date: %w", pr.PullRequestID, err)
+func (c *Client) FetchMergeCommitBuilds(ref PullRequestRef, pr adoclient.PullRequest) ([]PipelineRun, error) {
+	if pr.ClosedDate.IsZero() {
+		return nil, &MissingClosedDateError{PullRequestID: pr.PullRequestID}
 	}
 	query := url.Values{
 		"repositoryId":   {ref.RepositoryID},
 		"repositoryType": {"TfsGit"},
 		"branchName":     {pr.TargetRefName},
-		"minTime":        {closed.Add(-pipelineQueueSlack).UTC().Format(time.RFC3339)},
+		"minTime":        {pr.ClosedDate.Add(-pipelineQueueSlack).UTC().Format(time.RFC3339)},
 		"queryOrder":     {"queueTimeAscending"},
 		"$top":           {strconv.Itoa(pipelineSearchTop)},
 		"api-version":    {apiVersion},
 	}
-	buildsURL := fmt.Sprintf("%s/_apis/build/builds?%s", c.orgProjectURL(ref.ProjectID), query.Encode())
+	buildsURL := fmt.Sprintf("%s/_apis/build/builds?%s", c.ado.ProjectURL(ref.ProjectID), query.Encode())
 	var resp BuildListResponse
 	if err := c.get(buildsURL, &resp); err != nil {
 		return nil, err
@@ -252,19 +207,19 @@ func (c *Client) pullRequestSummary(ref PullRequestRef) (PullRequestSummary, err
 	if err != nil {
 		return PullRequestSummary{}, fmt.Errorf("fetching PR %d threads: %w", ref.ID, err)
 	}
-	approvals, rejections := countReviewerVotes(pr.Reviewers)
+	approvals, rejections := adoclient.CountVotes(pr.Reviewers)
 	summary := PullRequestSummary{
 		ID:           pr.PullRequestID,
 		Title:        pr.Title,
 		Description:  pr.Description,
 		Status:       pr.Status,
 		IsDraft:      pr.IsDraft,
-		URL:          pullRequestWebURL(pr),
+		URL:          pr.WebURL(),
 		Approvals:    approvals,
 		Rejections:   rejections,
-		CommentCount: countPullRequestComments(threads),
+		CommentCount: adoclient.CountHumanComments(threads),
 	}
-	if pr.Status == pullRequestStatusCompleted && pr.LastMergeCommit.CommitID != "" {
+	if pr.Status == adoclient.PullRequestStatusCompleted && pr.LastMergeCommit.CommitID != "" {
 		summary.Pipelines, err = c.FetchMergeCommitBuilds(ref, pr)
 		if err != nil {
 			return PullRequestSummary{}, fmt.Errorf("fetching PR %d pipelines: %w", ref.ID, err)
@@ -273,40 +228,21 @@ func (c *Client) pullRequestSummary(ref PullRequestRef) (PullRequestSummary, err
 	return summary, nil
 }
 
-// currentIdentityID returns the PAT owner's identity ID, as used by PR search
-// criteria such as creatorId.
-func (c *Client) currentIdentityID() (string, error) {
-	data, err := c.connectionData()
-	if err != nil {
-		return "", err
-	}
-	if data.AuthenticatedUser.ID == "" {
-		return "", fmt.Errorf("could not resolve the current user's identity")
-	}
-	return data.AuthenticatedUser.ID, nil
-}
-
 // fetchPullRequestsCreatedBy lists a creator's PRs in every project of the
 // org, since a board's work items can link PRs from other projects.
-func (c *Client) fetchPullRequestsCreatedBy(creatorID string) ([]PullRequest, error) {
-	projects, err := DiscoverProjects(c.org, c.pat)
+func (c *Client) fetchPullRequestsCreatedBy(creatorID string) ([]adoclient.PullRequest, error) {
+	projects, err := c.ado.ListProjects(requestContext())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fetching projects: %w", err)
 	}
-	var all []PullRequest
+	search := adoclient.PullRequestSearch{CreatorID: creatorID, Status: adoclient.PullRequestStatusAll, Top: myPullRequestsPerProject}
+	var all []adoclient.PullRequest
 	for _, project := range projects {
-		query := url.Values{
-			"searchCriteria.creatorId": {creatorID},
-			"searchCriteria.status":    {pullRequestStatusAll},
-			"$top":                     {strconv.Itoa(myPullRequestsPerProject)},
-			"api-version":              {apiVersion},
+		prs, err := c.ado.ListPullRequests(requestContext(), project.Name, search)
+		if err != nil {
+			return nil, fmt.Errorf("listing pull requests in %q: %w", project.Name, err)
 		}
-		prsURL := fmt.Sprintf("%s/_apis/git/pullrequests?%s", c.orgProjectURL(project), query.Encode())
-		var resp PullRequestListResponse
-		if err := c.get(prsURL, &resp); err != nil {
-			return nil, fmt.Errorf("listing pull requests in %q: %w", project, err)
-		}
-		all = append(all, resp.Value...)
+		all = append(all, prs...)
 	}
 	return all, nil
 }
@@ -329,11 +265,11 @@ func (c *Client) addPullRequestLink(workItemID int, ref PullRequestRef) error {
 // leaving out those already linked to the work item.
 func FetchMyLinkablePullRequests(adoCfg *config.AzureDevOpsConfig, pat string, workItemID int) ([]LinkablePullRequest, error) {
 	client := NewClient(adoCfg.Org, adoCfg.Project, adoCfg.Team, pat)
-	creatorID, err := client.currentIdentityID()
+	user, err := client.ado.AuthenticatedUser(requestContext())
 	if err != nil {
 		return nil, fmt.Errorf("resolving current user: %w", err)
 	}
-	prs, err := client.fetchPullRequestsCreatedBy(creatorID)
+	prs, err := client.fetchPullRequestsCreatedBy(user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +322,7 @@ func FetchLinkedPullRequestLinks(adoCfg *config.AzureDevOpsConfig, pat string, w
 		if err != nil {
 			return nil, fmt.Errorf("fetching PR %d: %w", ref.ID, err)
 		}
-		links = append(links, PullRequestLink{Repository: pr.Repository.Name, URL: pullRequestWebURL(pr)})
+		links = append(links, PullRequestLink{Repository: pr.Repository.Name, URL: pr.WebURL()})
 	}
 	return links, nil
 }

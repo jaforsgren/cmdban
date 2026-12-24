@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 	"github.com/jaforsgren/cmdban/internal/config"
 	"github.com/jaforsgren/cmdban/internal/task"
 )
@@ -58,7 +59,7 @@ func TestWorkItemToTaskCarriesAuthorAndCheckboxCounts(t *testing.T) {
 	item := WorkItem{Fields: WorkItemFields{
 		ID:          1,
 		Description: "<ul><li>[x] one</li><li>[ ] two</li></ul>",
-		CreatedBy:   &IdentityRef{DisplayName: "Ada Author"},
+		CreatedBy:   &adoclient.IdentityRef{DisplayName: "Ada Author"},
 	}}
 
 	got := workItemToTask(item, testCheckboxBoardConfig())

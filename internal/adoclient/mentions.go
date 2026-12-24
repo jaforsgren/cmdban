@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/mentions.go.
+
+package adoclient
 
 import (
 	"regexp"
@@ -40,4 +42,18 @@ func replaceMentions(text string, replacements map[string]string) string {
 		}
 		return mention
 	})
+}
+
+// MentionedIDs lists the distinct targets of the text's @<...> mentions, in order of first
+// appearance, such as the identity IDs to resolve before DisplayMentions.
+func MentionedIDs(text string) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, match := range mentionPattern.FindAllStringSubmatch(text, -1) {
+		if id := match[1]; !seen[strings.ToLower(id)] {
+			seen[strings.ToLower(id)] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

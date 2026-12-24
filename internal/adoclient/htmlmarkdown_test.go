@@ -1,4 +1,6 @@
-package azuredevops
+// Shared file: keep in sync with cmdban/internal/adoclient/htmlmarkdown_test.go.
+
+package adoclient
 
 import "testing"
 
@@ -50,8 +52,8 @@ func TestHTMLToMarkdown(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		if got := htmlToMarkdown(tt.in); got != tt.want {
-			t.Errorf("%s: htmlToMarkdown() = %q, want %q", tt.name, got, tt.want)
+		if got := HTMLToMarkdown(tt.in); got != tt.want {
+			t.Errorf("%s: HTMLToMarkdown() = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }

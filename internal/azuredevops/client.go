@@ -1,19 +1,17 @@
 package azuredevops
 
 import (
-	"bytes"
-	"encoding/base64"
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
+
+	"github.com/jaforsgren/cmdban/internal/adoclient"
 )
 
-const apiVersion = "7.0"
+const apiVersion = adoclient.APIVersion
 
 // commentsAPIVersion targets the work item comments endpoint, which is still
 // preview-only as of api-version 7.x; preview.4 is the first to accept the
@@ -24,41 +22,26 @@ const commentsAPIVersion = "7.1-preview.4"
 // natively, so editor input is posted without conversion.
 const commentFormatMarkdown = "markdown"
 
-// defaultHost is the Azure DevOps Services origin every request goes to,
-// apart from user entitlements, which live on their own origin.
-const (
-	defaultHost             = "https://dev.azure.com"
-	defaultEntitlementsHost = "https://vsaex.dev.azure.com"
-)
-
+// Client is the work item, board and wiki side of ADO for one team, on top of
+// the shared adoclient transport.
 type Client struct {
-	host             string
-	entitlementsHost string
-	org              string
-	project          string
-	team             string
-	pat              string
-	http             *http.Client
+	ado     *adoclient.Client
+	org     string
+	project string
+	team    string
 }
 
-func NewClient(org, project, team, pat string) *Client {
+func NewClient(org, project, team, pat string, opts ...adoclient.Option) *Client {
 	return &Client{
-		host:             defaultHost,
-		entitlementsHost: defaultEntitlementsHost,
-		org:              org,
-		project:          project,
-		team:             team,
-		pat:              pat,
-		http:             &http.Client{Timeout: 15 * time.Second},
+		ado:     adoclient.New(org, adoclient.PAT(pat), opts...),
+		org:     org,
+		project: project,
+		team:    team,
 	}
 }
 
-func (c *Client) authHeader() string {
-	return "Basic " + base64.StdEncoding.EncodeToString([]byte(":"+c.pat))
-}
-
 func (c *Client) baseURL() string {
-	return fmt.Sprintf("%s/%s/%s", c.host, url.PathEscape(c.org), url.PathEscape(c.project))
+	return c.ado.ProjectURL(c.project)
 }
 
 // teamURL is baseURL with the team segment appended, for the team-scoped
@@ -67,82 +50,28 @@ func (c *Client) teamURL() string {
 	return fmt.Sprintf("%s/%s", c.baseURL(), url.PathEscape(c.team))
 }
 
-// do executes an HTTP request against the ADO API and decodes the JSON
-// response into out. A nil payload sends no body; a nil out skips decoding
-// the response (used for writes that don't return anything useful).
-func (c *Client) do(method, url, contentType string, payload, out any) error {
-	_, err := c.send(method, url, contentType, nil, payload, out)
-	return err
+// requestContext is the context of every request: cmdban's calls are bounded
+// by the transport's timeout rather than cancelled from the UI.
+func requestContext() context.Context {
+	return context.Background()
 }
 
-// send is do for requests that need extra request headers or the response
+// send is for requests that need extra request headers or the response
 // headers, such as the ETag guarding wiki page edits.
 func (c *Client) send(method, url, contentType string, headers map[string]string, payload, out any) (http.Header, error) {
-	var body io.Reader
-	if payload != nil {
-		data, err := json.Marshal(payload)
-		if err != nil {
-			return nil, err
-		}
-		body = bytes.NewReader(data)
-	}
-
-	req, err := http.NewRequest(method, url, body)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", c.authHeader())
-	req.Header.Set("Accept", "application/json")
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	for name, value := range headers {
-		req.Header.Set(name, value)
-	}
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode >= 400 {
-		return resp.Header, &HTTPError{Method: method, URL: url, StatusCode: resp.StatusCode, Body: truncate(string(respBody), 200)}
-	}
-
-	if out == nil {
-		return resp.Header, nil
-	}
-	return resp.Header, json.Unmarshal(respBody, out)
-}
-
-// HTTPError is a request ADO answered with an error status.
-type HTTPError struct {
-	Method     string
-	URL        string
-	StatusCode int
-	Body       string
-}
-
-func (e *HTTPError) Error() string {
-	return fmt.Sprintf("ADO %s %s: %d %s", e.Method, e.URL, e.StatusCode, e.Body)
+	return c.ado.Do(requestContext(), adoclient.Request{Method: method, URL: url, ContentType: contentType, Headers: headers, Body: payload}, out)
 }
 
 func (c *Client) get(url string, out any) error {
-	return c.do(http.MethodGet, url, "", nil, out)
+	return c.ado.Get(requestContext(), url, out)
 }
 
 func (c *Client) post(url string, payload, out any) error {
-	return c.do(http.MethodPost, url, "application/json", payload, out)
+	return c.ado.Post(requestContext(), url, payload, out)
 }
 
 func (c *Client) patchJSON(url, contentType string, payload, out any) error {
-	return c.do(http.MethodPatch, url, contentType, payload, out)
+	return c.ado.Patch(requestContext(), url, contentType, payload, out)
 }
 
 func (c *Client) ListIterations() ([]Iteration, error) {
@@ -202,14 +131,13 @@ func latestPastIteration(iterations []Iteration) (Iteration, bool) {
 
 // noCurrentIterationType is the exception ADO reports, as a 404 rather than
 // an empty list, when no team iteration contains today's date. The
-// "Exception" suffix is omitted because HTTPError truncates the body right
-// before it.
+// "Exception" suffix is omitted because adoclient.HTTPError truncates the
+// body right before it.
 const noCurrentIterationType = "CurrentIterationDoesNotExist"
 
 func isNoCurrentIteration(err error) bool {
-	var httpErr *HTTPError
-	return errors.As(err, &httpErr) &&
-		httpErr.StatusCode == http.StatusNotFound &&
+	var httpErr *adoclient.HTTPError
+	return adoclient.IsNotFound(err) && errors.As(err, &httpErr) &&
 		strings.Contains(httpErr.Body, noCurrentIterationType)
 }
 
@@ -465,63 +393,20 @@ func (c *Client) AddComment(workItemID int, text string) error {
 	return c.post(c.addCommentURL(workItemID), addCommentRequest{Text: text}, nil)
 }
 
-// userEntitlementsAPIVersion is the first version of the user entitlements
-// endpoint that pages with a continuation token.
-const userEntitlementsAPIVersion = "7.1"
-
-func (c *Client) userEntitlementsURL(continuationToken string) string {
-	entitlementsURL := fmt.Sprintf("%s/%s/_apis/userentitlements?api-version=%s", c.entitlementsHost, url.PathEscape(c.org), userEntitlementsAPIVersion)
-	if continuationToken != "" {
-		entitlementsURL += "&continuationToken=" + url.QueryEscape(continuationToken)
-	}
-	return entitlementsURL
-}
-
 // FetchOrgUsers returns everyone with access to the organization, the people
 // a comment can mention. Team members can't serve here: a team's members
 // are often groups, which that endpoint doesn't expand into people.
-func (c *Client) FetchOrgUsers() ([]IdentityRef, error) {
-	var users []IdentityRef
-	continuationToken := ""
-	for {
-		var resp UserEntitlementListResponse
-		if err := c.get(c.userEntitlementsURL(continuationToken), &resp); err != nil {
-			return nil, err
-		}
-		for _, entitlement := range resp.Items {
-			if entitlement.ID != "" && entitlement.User.PrincipalName != "" {
-				users = append(users, IdentityRef{
-					ID:          entitlement.ID,
-					DisplayName: entitlement.User.DisplayName,
-					UniqueName:  entitlement.User.PrincipalName,
-				})
-			}
-		}
-		if resp.ContinuationToken == "" {
-			return users, nil
-		}
-		continuationToken = resp.ContinuationToken
-	}
-}
-
-// teamMembersPageSize covers a whole team in one request; the endpoint's
-// default page is 100 members.
-const teamMembersPageSize = 1000
-
-func (c *Client) teamMembersURL() string {
-	return fmt.Sprintf(
-		"%s/%s/_apis/projects/%s/teams/%s/members?$top=%d&api-version=%s",
-		c.host, url.PathEscape(c.org), url.PathEscape(c.project), url.PathEscape(c.team), teamMembersPageSize, apiVersion,
-	)
+func (c *Client) FetchOrgUsers() ([]adoclient.IdentityRef, error) {
+	return c.ado.ListOrgUsers(requestContext())
 }
 
 // FetchWorkItemPeople returns the people a comment can mention when the
 // organization's users can't be listed: the team's direct members (people
 // in its member groups can't be resolved without that listing) and everyone
 // who edited or commented on the work item.
-func (c *Client) FetchWorkItemPeople(workItemID int) ([]IdentityRef, error) {
-	var members TeamMemberListResponse
-	if err := c.get(c.teamMembersURL(), &members); err != nil {
+func (c *Client) FetchWorkItemPeople(workItemID int) ([]adoclient.IdentityRef, error) {
+	members, err := c.ado.ListTeamMembers(requestContext(), c.project, c.team)
+	if err != nil {
 		return nil, fmt.Errorf("fetching team members: %w", err)
 	}
 	var updates WorkItemUpdateListResponse
@@ -533,32 +418,14 @@ func (c *Client) FetchWorkItemPeople(workItemID int) ([]IdentityRef, error) {
 		return nil, fmt.Errorf("fetching commenters: %w", err)
 	}
 
-	var people []IdentityRef
-	for _, member := range members.Value {
-		people = append(people, member.Identity)
-	}
+	people := members
 	for _, update := range updates.Value {
 		people = append(people, update.RevisedBy)
 	}
 	for _, comment := range comments {
 		people = append(people, comment.CreatedBy)
 	}
-	return mentionablePeople(people), nil
-}
-
-// mentionablePeople drops groups, identities without an account name and
-// repeats, keeping the first occurrence's order.
-func mentionablePeople(identities []IdentityRef) []IdentityRef {
-	seen := make(map[string]bool, len(identities))
-	var people []IdentityRef
-	for _, identity := range identities {
-		if identity.IsContainer || identity.ID == "" || identity.UniqueName == "" || seen[identity.ID] {
-			continue
-		}
-		seen[identity.ID] = true
-		people = append(people, identity)
-	}
-	return people
+	return adoclient.MentionablePeople(people), nil
 }
 
 // TeamDefaultIterationPath returns the full work item iteration path of the
@@ -595,26 +462,17 @@ func (c *Client) TeamDefaultAreaPath() (string, error) {
 	return values.DefaultValue, nil
 }
 
-// connectionData describes the PAT owner as seen by the organisation.
-func (c *Client) connectionData() (ConnectionData, error) {
-	connectionURL := fmt.Sprintf("%s/%s/_apis/connectionData", c.host, url.PathEscape(c.org))
-	var data ConnectionData
-	err := c.get(connectionURL, &data)
-	return data, err
-}
-
 // CurrentUserUniqueName returns the PAT owner's account name, the value
 // System.AssignedTo accepts to assign a work item to them.
 func (c *Client) CurrentUserUniqueName() (string, error) {
-	data, err := c.connectionData()
+	user, err := c.ado.AuthenticatedUser(requestContext())
 	if err != nil {
 		return "", err
 	}
-	name := data.AuthenticatedUser.Properties.Account.Value
-	if name == "" {
-		return "", fmt.Errorf("could not resolve the current user's account name")
+	if user.AccountName == "" {
+		return "", adoclient.ErrNoAccountName
 	}
-	return name, nil
+	return user.AccountName, nil
 }
 
 // FetchComments returns a work item's comments, oldest first, with HTML
@@ -626,14 +484,7 @@ func (c *Client) FetchComments(workItemID int) ([]Comment, error) {
 		return nil, err
 	}
 	for i := range resp.Comments {
-		resp.Comments[i].Text = htmlToMarkdown(resp.Comments[i].Text)
+		resp.Comments[i].Text = adoclient.HTMLToMarkdown(resp.Comments[i].Text)
 	}
 	return resp.Comments, nil
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }
