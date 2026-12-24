@@ -59,8 +59,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `ctrl+g` | Open task in `$EDITOR` |
 | `d` | Toggle done |
 | `t` | Add tag — lists the board's tags matching what you type (all of them before you type); `↑`/`↓` or `ctrl+n`/`ctrl+p` pick, `tab` completes, `enter` adds |
-| `f` | Toggle favorite (markdown boards); saved as the card's `@marked` flag |
-| `F` | Favorites only: hide the cards that aren't favorites (`esc` clears) |
+| `m` | Mark task |
 | `-` | New separator in the lane (markdown boards): a plain divider line that lands at the bottom like a new task; move it with `ctrl+k`/`ctrl+j`. Give it a title with `e` to label the line, or clear the title to make it plain again. Separators aren't counted as tasks |
 | `C` then `1`–`6` / `0` | Colour the card's ◆ with that `colors` preset / clear it (markdown boards); the status line lists the presets after `C` |
 | `x` | Delete task (asks `y`/`n`) |
@@ -111,7 +110,7 @@ Cards with comments added since you last opened them show 💬 before the title.
 
 ## Visual select
 
-Press `V` on the board to select a range. Favorite (`@marked`) cards are included too, across lanes. Each action below is one `u` undo step.
+Press `V` on the board to select a range. Cards marked with `m` are included too, across lanes. Each action below is one `u` undo step.
 
 | Key | Action |
 |---|---|
@@ -146,7 +145,7 @@ On Azure DevOps boards, moves and tags ask for `y`/`n` before writing.
 | `ctrl+u` / `ctrl+d` | Scroll the card |
 | `tab` / `q` | Exit focus |
 
-Most board keys (`a`, `b`, `e`, `t`, `f`, `c`, `o`, `y`, `Y`, `ctrl+g`, `H` / `L`) work here too.
+Most board keys (`a`, `b`, `e`, `t`, `m`, `c`, `o`, `y`, `Y`, `ctrl+g`, `H` / `L`) work here too.
 
 ## Board switcher
 

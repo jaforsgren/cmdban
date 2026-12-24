@@ -25,7 +25,7 @@ The reconnect handler fails after idle timeout.
 | `@status` | Board column |
 | `@priority` | Priority (non-negative integer) |
 | `@order` | Position within the column |
-| `@marked` | Favorite card (`f` toggles it, `F` shows only favorites) |
+| `@marked` | Flag the card |
 | `@separator` | Draw the card as a divider line in its lane, labelled with its title if it has one |
 | `@color` | Name of a `colors` preset colouring the card's ◆ (see [configuration](configuration.md)) |
 | `@tags` | Comma-separated tags |

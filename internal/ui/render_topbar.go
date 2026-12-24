@@ -222,9 +222,6 @@ func (m Model) filterDescription() string {
 	case typeFilterUnreadComments:
 		parts = append(parts, "unread comments")
 	}
-	if m.favoritesOnly {
-		parts = append(parts, "favorites")
-	}
 	if m.searchFilter != "" {
 		parts = append(parts, "/"+m.searchFilter)
 	}

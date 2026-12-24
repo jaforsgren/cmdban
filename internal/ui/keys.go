@@ -54,6 +54,7 @@ const (
 	keyEditAlt      = "i"
 	keyDelete       = "x"
 	keyToggleDone   = "d"
+	keyMark         = "m"
 	keyTag          = "t"
 	keyYankTitle    = "Y"
 	keyComments     = "c"
