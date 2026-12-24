@@ -324,7 +324,7 @@ func hasADOCard(m Model) bool {
 }
 
 func handleQuitKey(m Model) (tea.Model, tea.Cmd) {
-	return m, tea.Quit
+	return m.quit()
 }
 
 // handleBackKey leaves focus mode or the task view for where it was opened from.
@@ -578,5 +578,5 @@ func handlePRLinksCommand(m Model, _ []string) (tea.Model, tea.Cmd) {
 }
 
 func handleQuitCommand(m Model, _ []string) (tea.Model, tea.Cmd) {
-	return m, tea.Quit
+	return m.quit()
 }

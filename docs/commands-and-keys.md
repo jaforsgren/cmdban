@@ -13,7 +13,7 @@ These mean the same in cmdban, postOffice and LGTMFaster:
 | `?` / `:help` | Help |
 | `:` | Command mode; `tab` completes a command name |
 | `r` / `R` | Refresh / toggle auto-refresh |
-| `T` | Toggle the top bar (remembered as `top_bar_hidden`) |
+| `T` | Toggle the top bar (remembered in `session.json`) |
 | `tab` | Side pane: focus mode on the board, the PR and comments pane in the task view |
 | `/` | Filter the board by title and tag |
 | `y` | Copy the card link (status "Copied …") |
@@ -71,7 +71,7 @@ The task count reads `5 of 37` while a filter hides some, the active search show
 | `.` | Minimize the lane |
 | `r` | Refresh |
 | `R` | Toggle auto-refresh: re-syncs every 30s (`auto_refresh_seconds`); the topbar's Synced line turns red while on |
-| `T` | Toggle the topbar (remembered as `top_bar_hidden`) |
+| `T` | Toggle the topbar (remembered in `session.json`) |
 | `ctrl+b` | Board switcher (`a` new local, `A` new ADO, `e` edit selected, `r` rename selected, `space` enable/disable selected) |
 | `ctrl+n` | Next recent board |
 | `ctrl+m` | Move task to another board |

@@ -140,6 +140,15 @@ type Model struct {
 	helpReturnMode ViewState
 
 	autoRefreshGeneration int
+
+	topBarHidden bool
+	// savedSession is the session as last written, so only a changed one is saved again.
+	savedSession config.Session
+	// sessionSavedAt is when the session was last written, which throttles saving it.
+	sessionSavedAt time.Time
+	// pendingSelection is the ID of the card the session selected on this board, selected once
+	// the board's cards have loaded.
+	pendingSelection string
 }
 
 type tasksLoadedMsg struct {
@@ -221,8 +230,12 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 	if err != nil {
 		logs.LogError("Error loading checkbox drafts", "", err)
 	}
+	saved, err := config.LoadSession()
+	if err != nil {
+		logs.LogError("Error loading session", config.SessionPath(), err)
+	}
 
-	return Model{
+	m := Model{
 		board:            task.NewBoardWithColumns(cfg.AllColumns(), cfg.HiddenColumns()),
 		config:           cfg,
 		patStore:         patStore,
@@ -242,6 +255,7 @@ func NewModel(cfg *config.Config, logs *applog.Buffer) Model {
 		logs:             logs,
 		wiki:             newWikiState(),
 	}
+	return m.restoreSession(saved)
 }
 
 func (m Model) Init() tea.Cmd {
@@ -281,7 +295,12 @@ func (m Model) adoProvider() *azuredevops.Provider {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		return m.handleKeyMsg(msg)
+		updated, cmd := m.handleKeyMsg(msg)
+		if next, ok := updated.(Model); ok {
+			next.saveSessionIfChanged(time.Now())
+			return next, cmd
+		}
+		return updated, cmd
 
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -300,6 +319,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.board.AddTask(t)
 		}
 		m.clampSelection()
+		m.applyPendingSelection(msg.tasks)
 		m.lastSyncTime = time.Now()
 		if m.config.IsADOBoard() {
 			m.observeCommentCounts(msg.tasks)
@@ -451,7 +471,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // other views through their own handlers.
 func (m Model) handleKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == keyInterrupt {
-		return m, tea.Quit
+		return m.quit()
 	}
 	if m.isInInputMode() {
 		return m.handleInputModeKey(msg)
@@ -2419,6 +2439,7 @@ func (m Model) cycleRecentBoard() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
+	m.saveSession()
 	m.config.CurrentBoard = name
 	if err := m.config.Save(); err != nil {
 		m.setView(ViewBoard)
@@ -2428,6 +2449,7 @@ func (m Model) activateBoard(name string) (tea.Model, tea.Cmd) {
 	m.board = task.NewBoardWithColumns(m.config.AllColumns(), m.config.HiddenColumns())
 	m.activeLane = 0
 	m.activeTask = 0
+	m.pendingSelection = m.savedSession.Selection(name)
 	m.setView(ViewBoard)
 	m.lastSyncTime = time.Time{}
 	m.minimizedLanes = make(map[task.Status]bool)

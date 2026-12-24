@@ -466,9 +466,9 @@ func TestToggleTopBarHidesAndPersists(t *testing.T) {
 	if got := lipgloss.Height(view); got != testHeight {
 		t.Fatalf("View() height = %d with topbar hidden, want %d", got, testHeight)
 	}
-	reloaded, err := config.Load()
-	if err != nil || !reloaded.TopBarHidden {
-		t.Fatalf("TopBarHidden not persisted (err = %v)", err)
+	saved, err := config.LoadSession()
+	if err != nil || !saved.TopBarHidden {
+		t.Fatalf("TopBarHidden not persisted in the session (err = %v)", err)
 	}
 
 	m = pressKey(t, m, "T")
@@ -483,8 +483,8 @@ func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 	m.viewCommentsPane = true
 
 	m = pressKey(t, m, "T")
-	if !m.config.TopBarHidden || !m.isInView(ViewTask) || !m.viewCommentsPane {
-		t.Fatalf("TopBarHidden = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.config.TopBarHidden, m.state, m.viewCommentsPane)
+	if !m.topBarHidden || !m.isInView(ViewTask) || !m.viewCommentsPane {
+		t.Fatalf("TopBarHidden = %v, mode = %v, pane = %v; want topbar hidden and the side pane kept", m.topBarHidden, m.state, m.viewCommentsPane)
 	}
 
 	m.setView(ViewBoard)
@@ -493,7 +493,7 @@ func TestToggleTopBarWorksInSidePaneButNotWhileTyping(t *testing.T) {
 		t.Fatalf("mode = %v after /, want the search prompt", m.state)
 	}
 	m = pressKey(t, m, "T")
-	if !m.config.TopBarHidden {
+	if !m.topBarHidden {
 		t.Fatal("T while typing a search toggled the topbar, want it typed instead")
 	}
 }

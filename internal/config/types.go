@@ -207,8 +207,7 @@ type Config struct {
 	AutoRefreshEnabled bool `yaml:"auto_refresh_enabled,omitempty"`
 	// AutoRefreshSeconds is how often auto-refresh re-syncs; 0 means the
 	// default.
-	AutoRefreshSeconds int  `yaml:"auto_refresh_seconds,omitempty"`
-	TopBarHidden       bool `yaml:"top_bar_hidden,omitempty"`
+	AutoRefreshSeconds int `yaml:"auto_refresh_seconds,omitempty"`
 	configPath         string
 }
 

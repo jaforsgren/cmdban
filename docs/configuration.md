@@ -26,7 +26,6 @@ boards:
 
 auto_refresh_enabled: false
 auto_refresh_seconds: 30
-top_bar_hidden: false
 ignore_files:
   - CLAUDE.md
 card_colors:
@@ -53,11 +52,14 @@ card_colors:
 | `boards[].type` / `azuredevops` | Azure DevOps boards — see [Azure DevOps](azure-devops.md) |
 | `auto_refresh_enabled` | Start with auto-refresh on; `R` toggles it and saves the choice |
 | `auto_refresh_seconds` | Re-sync interval while auto-refresh (`R`) is on |
-| `top_bar_hidden` | Start with the topbar hidden; `T` toggles it and saves the choice |
-
-Older versions used `live_reload_seconds` and `hide_topbar`; they are renamed in the file the first time cmdban loads it.
 | `ignore_files` | Markdown files in a board directory that aren't tasks |
 | `card_colors` | Presets for the ◆ on markdown cards, picked with `C` then `1`–`6` in this order (only the first six are reachable). Cards store the name, so changing a colour here recolours its cards |
+
+Older versions used `live_reload_seconds`; it is renamed in the file the first time cmdban loads it.
+
+### Session
+
+Where you were when cmdban quit lives in `session.json` beside `config.yaml` (owner-only), so a config kept in a dotfiles repo is not rewritten by moving around: the view (board or focus mode), the selected card of each board and whether the top bar is hidden (`T`). On start cmdban reopens the view, selects the board's card once it has loaded, then hides the top bar if it was hidden. Older configs kept `top_bar_hidden` (or `hide_topbar`) in `config.yaml`; it is moved to `session.json` the first time cmdban loads it.
 
 Default columns: `today`, `tomorrow`, `backlog`, `done`.
 

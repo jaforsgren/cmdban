@@ -33,7 +33,7 @@ func TestViewFillsTerminalInEveryState(t *testing.T) {
 				for _, input := range []inputMode{inputNone, inputText, inputCommand, inputConfirm, inputTag, inputSearch} {
 					m := adoTestModel(t, adoTestConfig())
 					m.width, m.height = size.width, size.height
-					m.config.TopBarHidden = topBarHidden
+					m.topBarHidden = topBarHidden
 					m.state, m.input = state, input
 					m.message = strings.Repeat("a long status message ", 20)
 
@@ -49,7 +49,7 @@ func TestContentHeightLeavesRoomForTheFixedBars(t *testing.T) {
 	if got, want := m.contentHeight(), testModelHeight-m.topBarHeight()-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
 		t.Fatalf("contentHeight() = %d, want %d", got, want)
 	}
-	m.config.TopBarHidden = true
+	m.topBarHidden = true
 	if got, want := m.contentHeight(), testModelHeight-kit.CommandBarHeight-kit.StatusBarHeight; got != want {
 		t.Fatalf("contentHeight() with the top bar hidden = %d, want %d", got, want)
 	}

@@ -955,8 +955,11 @@ func TestLoadMovesLegacyKeysToTheirNewNamesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.AutoRefreshSeconds != 12 || !cfg.TopBarHidden {
-		t.Fatalf("AutoRefreshSeconds = %d, TopBarHidden = %v; want the legacy values", cfg.AutoRefreshSeconds, cfg.TopBarHidden)
+	if cfg.AutoRefreshSeconds != 12 {
+		t.Fatalf("AutoRefreshSeconds = %d; want the legacy value", cfg.AutoRefreshSeconds)
+	}
+	if saved, err := LoadSession(); err != nil || !saved.TopBarHidden {
+		t.Fatalf("TopBarHidden = %v (%v); want the legacy value moved to the session", saved.TopBarHidden, err)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -966,7 +969,52 @@ func TestLoadMovesLegacyKeysToTheirNewNamesOnce(t *testing.T) {
 	if strings.Contains(saved, "live_reload_seconds") || strings.Contains(saved, "hide_topbar") {
 		t.Fatalf("saved config still has legacy keys:\n%s", saved)
 	}
-	if !strings.Contains(saved, "auto_refresh_seconds: 12") || !strings.Contains(saved, "top_bar_hidden: true") {
-		t.Fatalf("saved config lacks the new keys:\n%s", saved)
+	if !strings.Contains(saved, "auto_refresh_seconds: 12") || strings.Contains(saved, "top_bar_hidden") {
+		t.Fatalf("saved config lacks the new keys or keeps the top bar:\n%s", saved)
+	}
+}
+
+func TestLoadMovesTheTopBarToTheSessionAndKeepsTheConfigALink(t *testing.T) {
+	path := configPathIn(t, t.TempDir())
+	target := filepath.Join(t.TempDir(), "dotfiles-config.yaml")
+	if err := os.WriteFile(target, []byte("current_board: b\nboards:\n  - name: b\n    directory: /tasks\ntop_bar_hidden: true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+
+	if saved, err := LoadSession(); err != nil || !saved.TopBarHidden {
+		t.Fatalf("TopBarHidden = %v (%v); want it moved to the session", saved.TopBarHidden, err)
+	}
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("config is no longer a symlink (%v, %v)", info, err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || strings.Contains(string(data), "top_bar_hidden") {
+		t.Fatalf("target = %q (%v), want the top bar gone from it", data, err)
+	}
+	if info, err := os.Stat(SessionPath()); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("session.json = %v (%v), want it owner-only", info, err)
+	}
+}
+
+func TestSaveSessionRoundTripsTheSelectionPerBoard(t *testing.T) {
+	configPathIn(t, t.TempDir())
+	want := Session{}
+	want.View = "board"
+	want.Select("work", "ado-42")
+
+	if err := SaveSession(want); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := LoadSession()
+	if err != nil || got.View != "board" || got.Selection("work") != "ado-42" {
+		t.Fatalf("got %+v (%v), want %+v", got, err, want)
 	}
 }
