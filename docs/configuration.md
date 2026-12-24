@@ -87,11 +87,11 @@ wikis:
 | File | Contents |
 |---|---|
 | `~/.cmdban/pats.yaml` | Personal access tokens, managed with `:pats` |
-| `~/.cmdban/comment-reads.yaml` | Which Azure DevOps comments you have seen |
+| `~/.cmdban/seen.json` | Which Azure DevOps comments you have seen (the same format LGTMFaster keeps its last-opened times in) |
 | `~/.cmdban/mention-users.yaml` | Each Azure DevOps organization's users, for `@` mentions in comments (refetched after a day) |
 | `~/.cmdban/checkbox-drafts.yaml` | Checkbox toggles on work items not yet saved to Azure DevOps |
 
-All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On start cmdban moves the files older versions kept in `$HOME` (`~/.cmdban.yaml`, `~/.cmdban-pats.yaml`, `~/.cmdban-comment-reads.yaml`, `~/.cmdban-mention-users.yaml`, `~/.cmdban-checkbox-drafts.yaml`) into it, once, and logs each move (`:logs`). A file is skipped when its new name already exists. Symlinked files (for example into a dotfiles repository) are moved as links, still pointing at the same target, and saving through them updates the target and keeps the link. `~/.cmdban` itself may be a symlink to a directory.
+All of them live in one directory, `~/.cmdban/` (or `$CMDBAN_CONFIG_DIR`). On start cmdban moves the files older versions kept in `$HOME` (`~/.cmdban.yaml`, `~/.cmdban-pats.yaml`, `~/.cmdban-comment-reads.yaml`, `~/.cmdban-mention-users.yaml`, `~/.cmdban-checkbox-drafts.yaml`) into it, once, and logs each move (`:logs`). A file is skipped when its new name already exists. Symlinked files (for example into a dotfiles repository) are moved as links, still pointing at the same target, and saving through them updates the target and keeps the link. `~/.cmdban` itself may be a symlink to a directory. A `comment-reads.yaml` from older versions is then moved into `seen.json` and removed (only the link, if it is one), also once and logged.
 
 ## Environment
 

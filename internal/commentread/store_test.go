@@ -75,7 +75,7 @@ func TestWorkItemsAreScopedByOrg(t *testing.T) {
 }
 
 func TestSaveAndLoadRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), appdir.CommentReadsFile)
+	path := filepath.Join(t.TempDir(), appdir.SeenFile)
 	s := New(path)
 	s.Observe(testOrg, 1, 2)
 	if err := s.Save(); err != nil {
@@ -87,23 +87,23 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 	if !loaded.HasUnread(testOrg, 1, 3) || loaded.HasUnread(testOrg, 1, 2) {
-		t.Fatalf("loaded Seen = %v, want work item 1 seen at 2", loaded.Seen)
+		t.Fatal("loaded store lost work item 1 seen at 2")
 	}
 }
 
 func TestLoadMissingFileReturnsEmptyStore(t *testing.T) {
-	s, err := Load(filepath.Join(t.TempDir(), appdir.CommentReadsFile))
+	s, err := Load(filepath.Join(t.TempDir(), appdir.SeenFile))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if len(s.Seen) != 0 {
-		t.Fatalf("Seen = %v, want empty", s.Seen)
+	if !s.Observe(testOrg, 1, 0) {
+		t.Fatal("a store loaded from a missing file already knew a work item")
 	}
 }
 
 func TestLoadCorruptFileReturnsError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), appdir.CommentReadsFile)
-	if err := os.WriteFile(path, []byte("seen: [not a map"), 0600); err != nil {
+	path := filepath.Join(t.TempDir(), appdir.SeenFile)
+	if err := os.WriteFile(path, []byte("{not json"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Load(path); err == nil {

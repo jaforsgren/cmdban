@@ -107,7 +107,7 @@ Checkbox toggles on a work item stay local until saved, shown by a `*` after the
 
 In Neovim, typing `@` in a comment lists everyone in the board's Azure DevOps organization, narrowing as you type on account name or display name; `tab` / `shift+tab` move through the list and `enter` inserts `@<jane@contoso.com>`. cmdban turns each one into an Azure DevOps mention when posting, so the person is notified, and shows mentions by name when reading comments. Other editors can type `@<account name>` by hand. The list is fetched once a day and cached in `~/.cmdban/mention-users.yaml`. Fetching it needs the PAT scope **Member Entitlement Management (Read)**; without it the list falls back to the board team's direct members and everyone who edited or commented on the work item (fetched each time, not cached), and the log says why. If neither can be fetched the editor opens without completion.
 
-Cards with comments added since you last opened them show 💬 before the title. Opening the comments view or pane marks them read; the read state lives in `~/.cmdban/comment-reads.yaml`, and a work item's existing comments count as read the first time it syncs.
+Cards with comments added since you last opened them show 💬 before the title. Opening the comments view or pane marks them read; the read state lives in `~/.cmdban/seen.json`, and a work item's existing comments count as read the first time it syncs.
 
 ## Visual select
 
